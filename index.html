@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lịch Làm Việc Thông Minh - WorkShift AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        /* Touch friendly active state */
+        .touch-card {
+            transition: transform 0.1s ease, box-shadow 0.15s ease;
+        }
+        .touch-card:active {
+            transform: scale(0.97);
+        }
+        /* iOS ContentEditable Paste Zone */
+        .ios-paste-box {
+            -webkit-user-select: text;
+            user-select: text;
+            caret-color: #2563eb;
+        }
+        .ios-paste-box:empty::before {
+            content: attr(data-placeholder);
+            color: #1d4ed8;
+            font-weight: 600;
+            pointer-events: none;
+        }
+        .ios-paste-box:focus:empty::before {
+            content: "Bấm 'Dán' ở thanh đen phía trên";
+            color: #2563eb;
+        }
+        .ios-paste-box img {
+            max-height: 36px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900 pb-6">
+
+    <!-- Header -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <div class="bg-gradient-to-tr from-blue-600 to-indigo-600 p-1.5 sm:p-2 rounded-xl text-white shadow-sm shrink-0">
+                    <i data-lucide="calendar-days" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-base sm:text-xl font-bold tracking-tight text-slate-900 truncate">WorkShift AI</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 hidden sm:block">Quản lý lịch làm việc cả tháng &amp; tuần thông minh</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <span id="savedCountBadge" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <i data-lucide="database" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
+                    <span><strong id="totalSavedDays">0</strong> ngày</span>
+                </span>
+                <button id="clearAllDataBtn" type="button" title="Xóa toàn bộ dữ liệu lịch đã lưu" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium bg-white hover:bg-red-50 active:bg-red-100 text-slate-600 hover:text-red-600 border border-slate-200 hover:border-red-200 transition-colors">
+                    <i data-lucide="trash-2" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
+                    <span>Xóa lịch</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+
+        <!-- TOP: Empty State (Shown when no schedule is saved yet) -->
+        <div id="emptyState" class="bg-white p-7 sm:p-10 rounded-2xl shadow-sm border border-slate-200 text-center space-y-3">
+            <div class="mx-auto w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600">
+                <i data-lucide="calendar-range" class="w-6 h-6 sm:w-7 sm:h-7"></i>
+            </div>
+            <div class="max-w-md mx-auto space-y-1">
+                <h3 class="text-sm sm:text-base font-bold text-slate-800">Chưa có dữ liệu lịch làm việc</h3>
+                <p class="text-xs sm:text-sm text-slate-500">
+                    Hãy dán hoặc chọn ảnh bảng phân ca ở khung bên dưới. Hệ thống sẽ tự động tổng hợp đủ 7 ngày vào lịch cả tháng tại đây!
+                </p>
+            </div>
+        </div>
+
+        <!-- TOP: Monthly & Weekly Results Section -->
+        <section id="resultContainer" class="hidden space-y-4 sm:space-y-5">
+
+            <!-- Employee & Monthly Summary Banner -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-lg sm:text-xl shadow-sm shrink-0" id="avatarInitials">
+                        TT
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200" id="empIdBadge">MSNV: ---</span>
+                            <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" id="departmentBadge">Đang cập nhật</span>
+                        </div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight truncate" id="empNameDisplay">TRẦN THỊ TRÂM</h2>
+                        <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Tự động cộng dồn khi quét thêm các tuần mới</p>
+                    </div>
+                </div>
+
+                <!-- Monthly Stats -->
+                <div class="grid grid-cols-3 gap-2 sm:gap-3 w-full lg:w-auto">
+                    <div class="bg-slate-50 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-slate-200/80 text-center">
+                        <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 uppercase tracking-wider">Ngày làm</div>
+                        <div class="text-base sm:text-xl font-bold text-slate-900 mt-0.5" id="statWorkDays">0</div>
+                    </div>
+                    <div class="bg-red-50/60 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-red-200/60 text-center">
+                        <div class="text-[10px] sm:text-[11px] font-medium text-red-600 uppercase tracking-wider">Ngày nghỉ</div>
+                        <div class="text-base sm:text-xl font-bold text-red-700 mt-0.5" id="statOffDays">0</div>
+                    </div>
+                    <div class="bg-blue-50/70 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-blue-200/70 text-center">
+                        <div class="text-[10px] sm:text-[11px] font-medium text-blue-600 uppercase tracking-wider">Tổng giờ</div>
+                        <div class="text-base sm:text-xl font-bold text-blue-700 mt-0.5" id="statTotalHours">0h</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Calendar Toolbar: Month Navigation, View Mode -->
+            <div class="bg-white p-2.5 sm:p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <!-- Month Switcher -->
+                <div class="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 sm:bg-transparent p-1.5 sm:p-0 rounded-xl">
+                    <button id="prevMonthBtn" type="button" class="p-2.5 sm:p-2 rounded-xl bg-white sm:bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 shadow-2xs sm:shadow-none transition-colors" title="Tháng trước">
+                        <i data-lucide="chevron-left" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </button>
+                    <div class="min-w-[145px] text-center">
+                        <span id="currentMonthLabel" class="text-sm sm:text-lg font-bold text-slate-900 capitalize">Tháng 12, 2026</span>
+                    </div>
+                    <button id="nextMonthBtn" type="button" class="p-2.5 sm:p-2 rounded-xl bg-white sm:bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 shadow-2xs sm:shadow-none transition-colors" title="Tháng sau">
+                        <i data-lucide="chevron-right" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </button>
+                </div>
+
+                <!-- View Toggle -->
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 flex-1 sm:flex-initial">
+                        <button id="viewMonthBtn" type="button" class="flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition-all flex items-center gap-1">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                            <span>Lịch tháng</span>
+                        </button>
+                        <button id="viewWeekBtn" type="button" class="flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1">
+                            <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+                            <span>Lịch tuần</span>
+                        </button>
+                        <button id="viewTimelineBtn" type="button" class="flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1">
+                            <i data-lucide="bar-chart-horizontal" class="w-3.5 h-3.5"></i>
+                            <span>Biểu đồ</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 1: FULL MONTH CALENDAR GRID (Responsive 7 columns on both Mobile & Desktop) -->
+            <div id="monthCalendarView" class="space-y-3">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <!-- Weekday Headers (T2 -> CN) -->
+                    <div class="grid grid-cols-7 bg-slate-100 border-b border-slate-200">
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-slate-700 uppercase">
+                            <span class="sm:hidden">T2</span><span class="hidden sm:inline">Thứ 2</span>
+                        </div>
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-slate-700 uppercase">
+                            <span class="sm:hidden">T3</span><span class="hidden sm:inline">Thứ 3</span>
+                        </div>
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-slate-700 uppercase">
+                            <span class="sm:hidden">T4</span><span class="hidden sm:inline">Thứ 4</span>
+                        </div>
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-slate-700 uppercase">
+                            <span class="sm:hidden">T5</span><span class="hidden sm:inline">Thứ 5</span>
+                        </div>
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-slate-700 uppercase">
+                            <span class="sm:hidden">T6</span><span class="hidden sm:inline">Thứ 6</span>
+                        </div>
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-emerald-700 uppercase bg-emerald-50/70">
+                            <span class="sm:hidden">T7</span><span class="hidden sm:inline">Thứ 7</span>
+                        </div>
+                        <div class="py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold text-emerald-700 uppercase bg-emerald-50/70">
+                            <span class="sm:hidden">CN</span><span class="hidden sm:inline">Chủ Nhật</span>
+                        </div>
+                    </div>
+
+                    <!-- Calendar Cells Container -->
+                    <div id="monthGridBody" class="grid grid-cols-7 divide-x divide-y divide-slate-200/80"></div>
+                </div>
+
+                <!-- Mobile/Quick Selected Day Detail Bar -->
+                <div id="selectedDayBanner" class="hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-blue-200 shadow-xs flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="selectedDayIconBox" class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 font-bold text-sm">
+                            --
+                        </div>
+                        <div class="min-w-0">
+                            <div id="selectedDayTitle" class="text-xs sm:text-sm font-bold text-slate-900 truncate">--</div>
+                            <div id="selectedDayShift" class="text-xs sm:text-sm font-semibold text-blue-700 mt-0.5">--</div>
+                        </div>
+                    </div>
+                    <span id="selectedDayDuration" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 shrink-0">--</span>
+                </div>
+
+                <!-- Color Legend -->
+                <div class="bg-white px-3 sm:px-4 py-2.5 rounded-xl border border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] sm:text-xs text-slate-600">
+                    <span class="font-semibold text-slate-800">Chú thích:</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-100 border border-amber-400"></span> Ca sáng</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-slate-200 border border-slate-400"></span> Ca chiều/tối</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-sky-100 border border-sky-400"></span> Ca ngắn</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-teal-600"></span> Gom hàng</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-red-100 border border-red-300"></span> Nghỉ (NC)</span>
+                </div>
+            </div>
+
+            <!-- VIEW 2: WEEKLY SCHEDULE VIEW TAB -->
+            <div id="weekCalendarView" class="hidden bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+                            <i data-lucide="calendar-range" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Chi tiết lịch theo tuần</h3>
+                            <p class="text-[11px] sm:text-xs text-slate-500">Chuyển đổi nhanh từng tuần (Thứ 2 → Chủ Nhật)</p>
+                        </div>
+                    </div>
+
+                    <!-- Week Switcher Controls -->
+                    <div class="flex items-center justify-between sm:justify-end gap-2 bg-slate-50 p-1 rounded-xl border border-slate-200/80">
+                        <button id="prevWeekBtn" type="button" class="p-1.5 sm:p-2 rounded-lg bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 shadow-2xs transition-colors" title="Tuần trước">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <div class="px-2 text-center min-w-[140px] sm:min-w-[175px]">
+                            <div id="currentWeekLabel" class="text-xs sm:text-sm font-bold text-slate-900">--</div>
+                            <div id="currentWeekStats" class="text-[10px] sm:text-[11px] font-medium text-indigo-600">0 ca • 0h</div>
+                        </div>
+                        <button id="nextWeekBtn" type="button" class="p-1.5 sm:p-2 rounded-lg bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 shadow-2xs transition-colors" title="Tuần sau">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 7-Day Weekly Grid -->
+                <div id="weeklyCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 sm:gap-3"></div>
+            </div>
+
+            <!-- VIEW 3: TIMELINE VISUALIZATION VIEW TAB -->
+            <div id="timelineView" class="hidden bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-sm sm:text-base">Biểu đồ phân bổ giờ trong tháng</h3>
+                        <p class="text-[11px] sm:text-xs text-slate-500">Khung giờ chuẩn từ 06:00 đến 23:00</p>
+                    </div>
+                </div>
+                <div class="space-y-3" id="timelineRows"></div>
+            </div>
+        </section>
+
+        <!-- BOTTOM: Horizontal Control Bar (Upload / Paste Schedule Image) -->
+        <section class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex flex-col lg:flex-row lg:items-center gap-3.5 lg:gap-4">
+
+                <!-- 1. Employee Name Input -->
+                <div class="w-full lg:w-64 shrink-0">
+                    <label for="employeeNameInput" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="user-search" class="w-3.5 h-3.5 text-blue-600"></i>
+                            Tên nhân viên cần lọc
+                        </span>
+                        <span class="text-[10px] font-normal text-slate-400">Không phân biệt hoa/thường</span>
+                    </label>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            id="employeeNameInput"
+                            value="TRẦN THỊ TRÂM"
+                            placeholder="Nhập họ tên..."
+                            class="w-full pl-3.5 pr-9 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition-all outline-none"
+                        >
+                        <button type="button" id="clearNameBtn" title="Xóa tên" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. Mobile & Desktop Image Drop / Paste Zone -->
+                <div id="dropZone" class="flex-1 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-3 sm:px-4 sm:py-2.5 transition-all bg-slate-50/70 hover:bg-blue-50/30 flex flex-col justify-center min-h-[76px]">
+                    <input type="file" id="imageInput" accept="image/*" class="hidden">
+
+                    <!-- Empty State inside Dropzone -->
+                    <div id="uploadPlaceholder" class="space-y-2.5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="image-plus" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-xs sm:text-sm font-bold text-slate-800">Thêm ảnh bảng phân ca</p>
+                                    <p class="text-[11px] text-slate-500">Hỗ trợ iPhone/Android &amp; dán <kbd class="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono">Ctrl+V</kbd> trên máy tính</p>
+                                </div>
+                            </div>
+
+                            <!-- Action Buttons: iPhone-compatible ContentEditable Paste Zone + File Picker -->
+                            <div class="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+                                <div
+                                    id="iosPasteBox"
+                                    contenteditable="true"
+                                    role="textbox"
+                                    aria-label="Chạm để dán ảnh"
+                                    data-placeholder="Chạm để Dán ảnh"
+                                    class="ios-paste-box min-h-[42px] px-3 py-2 bg-blue-50 hover:bg-blue-100 focus:bg-white text-blue-700 border-2 border-blue-400 focus:border-blue-600 rounded-xl text-xs font-semibold flex items-center justify-center text-center shadow-2xs transition-all outline-none cursor-text"
+                                ></div>
+
+                                <button type="button" id="selectFileBtn" class="min-h-[42px] px-3 py-2 bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-all">
+                                    <i data-lucide="folder-open" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                                    <span>Chọn từ máy</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview State inside Dropzone -->
+                    <div id="previewContainer" class="hidden flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <img id="imagePreview" src="" alt="Preview" class="h-12 w-16 sm:w-20 object-cover rounded-lg border border-slate-200 shadow-2xs bg-white shrink-0">
+                            <div class="min-w-0">
+                                <p id="fileNameDisplay" class="text-xs font-semibold text-slate-800 truncate max-w-[140px] sm:max-w-[240px]">schedule.jpg</p>
+                                <p class="text-[11px] text-emerald-600 font-medium flex items-center gap-1 mt-0.5">
+                                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
+                                    <span>Đã nhận ảnh</span>
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" id="removeImageBtn" class="px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 active:bg-red-100 rounded-xl border border-red-200/80 transition-colors inline-flex items-center gap-1 shrink-0">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Xóa</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. Extract & Merge Button -->
+                <div class="w-full lg:w-52 shrink-0">
+                    <button
+                        id="extractBtn"
+                        disabled
+                        class="w-full h-full min-h-[48px] lg:min-h-[76px] py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 active:from-blue-800 active:to-indigo-800 hover:from-blue-700 hover:to-indigo-700 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white font-semibold rounded-xl shadow-sm transition-all flex flex-col items-center justify-center gap-0.5"
+                    >
+                        <div class="flex items-center gap-2 text-sm sm:text-base">
+                            <i data-lucide="sparkles" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                            <span>Quét &amp; Cộng Vào Lịch</span>
+                        </div>
+                        <span class="text-[11px] font-normal text-blue-100 hidden sm:inline">Tự động cập nhật lịch tháng</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- BOTTOM: Loading Skeleton (Placed at bottom so top calendar stays steady) -->
+        <div id="loadingState" class="hidden bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-blue-200 text-center space-y-3">
+            <div class="mx-auto w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center animate-bounce">
+                <i data-lucide="scan-line" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-semibold text-slate-900 text-sm sm:text-base">Đang đọc đủ 7 ngày &amp; ghép vào lịch tháng...</h3>
+                <p class="text-xs sm:text-sm text-slate-500">Vui lòng đợi trong giây lát.</p>
+            </div>
+            <div class="max-w-xs mx-auto bg-slate-100 h-2 rounded-full overflow-hidden">
+                <div class="bg-blue-600 h-full w-2/3 rounded-full animate-pulse-soft"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- TOP-RIGHT FLOATING TOAST NOTIFICATION -->
+    <div id="messageBox" class="hidden fixed top-16 sm:top-20 right-3 sm:right-6 z-50 w-[calc(100%-1.5rem)] max-w-sm rounded-2xl p-3.5 sm:p-4 border shadow-xl backdrop-blur-md text-xs sm:text-sm flex items-start gap-2.5 transition-all duration-300">
+        <i data-lucide="info" id="messageIcon" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5"></i>
+        <div id="messageText" class="flex-1 leading-relaxed font-medium"></div>
+        <button type="button" onclick="hideMessage()" class="p-1 rounded-lg opacity-70 hover:opacity-100 transition-opacity shrink-0" title="Đóng thông báo">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-3.5 text-center text-[11px] sm:text-xs text-slate-500 mt-auto">
+        WorkShift AI • Trích xuất &amp; quản lý lịch làm việc thông minh
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyC4d9yldVvgho1IIlrqdUkvozNCX1fwo14",
+            authDomain: "plan-fd836.firebaseapp.com",
+            projectId: "plan-fd836",
+            storageBucket: "plan-fd836.firebasestorage.app",
+            messagingSenderId: "166231402250",
+            appId: "1:166231402250:web:c6bf7877388618815e3cf3",
+            measurementId: "G-2YLBZVHLL4"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const LOCAL_STORAGE_KEY = 'workshift_schedule_backup_v1';
+        let unsubscribeSchedule = null;
+
+        // API Configuration
+        const apiKey = "";
+        const MODEL_NAME = "gemini-3-flash-preview";
+
+        // DOM Elements
+        const dropZone = document.getElementById('dropZone');
+        const imageInput = document.getElementById('imageInput');
+        const selectFileBtn = document.getElementById('selectFileBtn');
+        const iosPasteBox = document.getElementById('iosPasteBox');
+        const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+        const previewContainer = document.getElementById('previewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const removeImageBtn = document.getElementById('removeImageBtn');
+        const employeeNameInput = document.getElementById('employeeNameInput');
+        const clearNameBtn = document.getElementById('clearNameBtn');
+        const extractBtn = document.getElementById('extractBtn');
+        const clearAllDataBtn = document.getElementById('clearAllDataBtn');
+        const totalSavedDays = document.getElementById('totalSavedDays');
+
+        const messageBox = document.getElementById('messageBox');
+        const messageText = document.getElementById('messageText');
+        const messageIcon = document.getElementById('messageIcon');
+        const loadingState = document.getElementById('loadingState');
+        const emptyState = document.getElementById('emptyState');
+        const resultContainer = document.getElementById('resultContainer');
+
+        // Calendar Navigation & View Controls
+        const prevMonthBtn = document.getElementById('prevMonthBtn');
+        const nextMonthBtn = document.getElementById('nextMonthBtn');
+        const currentMonthLabel = document.getElementById('currentMonthLabel');
+        const monthGridBody = document.getElementById('monthGridBody');
+        const monthCalendarView = document.getElementById('monthCalendarView');
+        const weekCalendarView = document.getElementById('weekCalendarView');
+        const timelineView = document.getElementById('timelineView');
+        const viewMonthBtn = document.getElementById('viewMonthBtn');
+        const viewWeekBtn = document.getElementById('viewWeekBtn');
+        const viewTimelineBtn = document.getElementById('viewTimelineBtn');
+
+        // Weekly Section Elements
+        const prevWeekBtn = document.getElementById('prevWeekBtn');
+        const nextWeekBtn = document.getElementById('nextWeekBtn');
+        const currentWeekLabel = document.getElementById('currentWeekLabel');
+        const currentWeekStats = document.getElementById('currentWeekStats');
+        const weeklyCardsGrid = document.getElementById('weeklyCardsGrid');
+
+        // Selected Day Mobile Detail Banner
+        const selectedDayBanner = document.getElementById('selectedDayBanner');
+        const selectedDayIconBox = document.getElementById('selectedDayIconBox');
+        const selectedDayTitle = document.getElementById('selectedDayTitle');
+        const selectedDayShift = document.getElementById('selectedDayShift');
+        const selectedDayDuration = document.getElementById('selectedDayDuration');
+
+        // Application State
+        let currentBase64Image = null;
+        let currentMimeType = "image/jpeg";
+        let currentViewMode = 'month';
+        let selectedDateKey = null;
+        let isExtracting = false;
+        let lastLocalWriteTime = 0;
+
+        // Cloud Store State (Synced via Firestore)
+        let store = {
+            employeeName: "TRẦN THỊ TRÂM",
+            employeeId: "",
+            department: "",
+            records: {}
+        };
+
+        const now = new Date();
+        let viewYear = now.getFullYear();
+        let viewMonth = now.getMonth();
+        let currentWeekMonday = getMonday(now);
+
+        const WEEKDAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+
+        function getMonday(d) {
+            const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            const day = date.getDay();
+            const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+            return new Date(date.setDate(diff));
+        }
+
+        function formatDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        const MONTH_MAP = {
+            'jan': 1, 'thg 1': 1, 'tháng 1': 1, 't1': 1,
+            'feb': 2, 'thg 2': 2, 'tháng 2': 2, 't2': 2,
+            'mar': 3, 'thg 3': 3, 'tháng 3': 3, 't3': 3,
+            'apr': 4, 'thg 4': 4, 'tháng 4': 4, 't4': 4,
+            'may': 5, 'thg 5': 5, 'tháng 5': 5, 't5': 5,
+            'jun': 6, 'thg 6': 6, 'tháng 6': 6, 't6': 6,
+            'jul': 7, 'thg 7': 7, 'tháng 7': 7, 't7': 7,
+            'aug': 8, 'thg 8': 8, 'tháng 8': 8, 't8': 8,
+            'sep': 9, 'sept': 9, 'thg 9': 9, 'tháng 9': 9, 't9': 9,
+            'oct': 10, 'thg 10': 10, 'tháng 10': 10, 't10': 10,
+            'nov': 11, 'thg 11': 11, 'tháng 11': 11, 't11': 11,
+            'dec': 12, 'thg 12': 12, 'tháng 12': 12, 't12': 12
+        };
+
+        // --- Firebase Firestore Sync (No Auth required + Local Backup) ---
+        function getScheduleDocRef() {
+            return doc(db, 'workshift_schedules', 'shared_schedule');
+        }
+
+        function loadLocalFallback() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.records) {
+                        store = {
+                            employeeName: parsed.employeeName || "TRẦN THỊ TRÂM",
+                            employeeId: parsed.employeeId || "",
+                            department: parsed.department || "",
+                            records: parsed.records || {}
+                        };
+                        updateSavedBadge();
+                        const keys = Object.keys(store.records).sort();
+                        if (keys.length > 0) {
+                            const latestKey = keys[keys.length - 1];
+                            const [y, m, d] = latestKey.split('-').map(Number);
+                            viewYear = y;
+                            viewMonth = m - 1;
+                            currentWeekMonday = getMonday(new Date(y, m - 1, d));
+                            selectedDateKey = latestKey;
+                            renderAllViews();
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function initFirebaseSync() {
+            loadLocalFallback();
+            try {
+                if (unsubscribeSchedule) unsubscribeSchedule();
+                unsubscribeSchedule = onSnapshot(
+                    getScheduleDocRef(),
+                    (docSnap) => {
+                        if (isExtracting || (Date.now() - lastLocalWriteTime < 3000)) {
+                            return;
+                        }
+                        if (docSnap.exists()) {
+                            const data = docSnap.data();
+                            store = {
+                                employeeName: data.employeeName || "TRẦN THỊ TRÂM",
+                                employeeId: data.employeeId || "",
+                                department: data.department || "",
+                                records: data.records || {}
+                            };
+                            try {
+                                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(store));
+                            } catch (e) {}
+
+                            if (store.employeeName && !employeeNameInput.value.trim()) {
+                                employeeNameInput.value = store.employeeName;
+                            }
+                            updateSavedBadge();
+                            const keys = Object.keys(store.records).sort();
+                            if (keys.length > 0) {
+                                if (!selectedDateKey || !store.records[selectedDateKey]) {
+                                    const latestKey = keys[keys.length - 1];
+                                    const [y, m, d] = latestKey.split('-').map(Number);
+                                    viewYear = y;
+                                    viewMonth = m - 1;
+                                    currentWeekMonday = getMonday(new Date(y, m - 1, d));
+                                    selectedDateKey = latestKey;
+                                }
+                                renderAllViews();
+                            } else {
+                                resultContainer.classList.add('hidden');
+                                emptyState.classList.remove('hidden');
+                            }
+                        } else {
+                            updateSavedBadge();
+                        }
+                    },
+                    (error) => {
+                        console.warn("Firestore sync notice:", error.message);
+                    }
+                );
+            } catch (err) {
+                console.warn("Firestore init notice:", err.message);
+            }
+        }
+
+        async function saveStore() {
+            lastLocalWriteTime = Date.now();
+            updateSavedBadge();
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(store));
+            } catch (e) {}
+
+            try {
+                await setDoc(getScheduleDocRef(), {
+                    employeeName: store.employeeName,
+                    employeeId: store.employeeId,
+                    department: store.department,
+                    records: JSON.parse(JSON.stringify(store.records)),
+                    updatedAt: new Date().toISOString()
+                }, { merge: false });
+            } catch (e) {
+                console.warn("Firestore save notice:", e.message);
+            }
+        }
+
+        function updateSavedBadge() {
+            const count = Object.keys(store.records).length;
+            totalSavedDays.textContent = count;
+        }
+
+        // Start Firebase connection on load
+        initFirebaseSync();
+
+        // --- File & Clipboard Handling ---
+        selectFileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            imageInput.click();
+        });
+
+        dropZone.addEventListener('click', (e) => {
+            if (currentBase64Image) return;
+            if (e.target.closest('button') || e.target.closest('#iosPasteBox')) return;
+            imageInput.click();
+        });
+
+        clearNameBtn.addEventListener('click', () => {
+            employeeNameInput.value = '';
+            employeeNameInput.focus();
+        });
+
+        clearAllDataBtn.addEventListener('click', async () => {
+            if (Object.keys(store.records).length === 0) {
+                showMessage('Lịch hiện đang trống, chưa có dữ liệu để xóa.', 'info');
+                return;
+            }
+            store.records = {};
+            store.employeeId = "";
+            store.department = "";
+            selectedDateKey = null;
+            await saveStore();
+            resultContainer.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            showMessage('Đã xóa toàn bộ dữ liệu lịch trên Firebase.', 'info');
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleImageFile(e.target.files[0]);
+            }
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-blue-500', 'bg-blue-50/50');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleImageFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Unified Paste Handler (Works for Ctrl+V on Desktop AND Paste menu on iPhone/Android)
+        async function handlePasteEvent(e, autoRun = true) {
+            const clipboardData = e.clipboardData || window.clipboardData;
+            let imageFound = false;
+
+            if (clipboardData) {
+                if (clipboardData.items) {
+                    for (let i = 0; i < clipboardData.items.length; i++) {
+                        const item = clipboardData.items[i];
+                        if (item.type && item.type.indexOf('image') !== -1) {
+                            e.preventDefault();
+                            const file = item.getAsFile();
+                            if (file) {
+                                imageFound = true;
+                                handleImageFile(file, 'Ảnh vừa dán từ Clipboard', autoRun);
+                                if (iosPasteBox) iosPasteBox.innerHTML = '';
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                if (!imageFound && clipboardData.files && clipboardData.files.length > 0) {
+                    const file = clipboardData.files[0];
+                    if (file.type && file.type.startsWith('image/')) {
+                        e.preventDefault();
+                        imageFound = true;
+                        handleImageFile(file, 'Ảnh vừa dán từ Clipboard', autoRun);
+                        if (iosPasteBox) iosPasteBox.innerHTML = '';
+                        return;
+                    }
+                }
+            }
+
+            if (!imageFound && iosPasteBox) {
+                setTimeout(async () => {
+                    const pastedImg = iosPasteBox.querySelector('img');
+                    if (pastedImg && pastedImg.src) {
+                        try {
+                            const res = await fetch(pastedImg.src);
+                            const blob = await res.blob();
+                            const file = new File([blob], 'iphone_pasted.png', { type: blob.type || 'image/png' });
+                            iosPasteBox.innerHTML = '';
+                            iosPasteBox.blur();
+                            handleImageFile(file, 'Ảnh vừa dán từ iPhone', autoRun);
+                        } catch (err) {
+                            iosPasteBox.innerHTML = '';
+                            showMessage('Không đọc được ảnh từ bộ nhớ tạm iPhone. Vui lòng dùng nút "Chọn từ máy".', 'warning');
+                        }
+                    } else if (iosPasteBox.textContent.trim().length > 0) {
+                        iosPasteBox.innerHTML = '';
+                        showMessage('Nội dung vừa dán là văn bản, không phải hình ảnh.', 'warning');
+                    }
+                }, 60);
+            }
+        }
+
+        if (iosPasteBox) {
+            iosPasteBox.addEventListener('click', () => {
+                iosPasteBox.focus();
+                const selection = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(iosPasteBox);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            });
+
+            iosPasteBox.addEventListener('paste', (e) => {
+                if (currentBase64Image) clearSelectedImage();
+                handlePasteEvent(e, true);
+            });
+
+            iosPasteBox.addEventListener('input', () => {
+                if (!iosPasteBox.querySelector('img')) {
+                    iosPasteBox.innerHTML = '';
+                }
+            });
+        }
+
+        // Global Paste Event (Ctrl + V / Cmd + V on Desktop)
+        document.addEventListener('paste', (e) => {
+            if (e.target === iosPasteBox) return;
+            if (e.target === employeeNameInput) {
+                const items = (e.clipboardData || window.clipboardData)?.items;
+                let hasImage = false;
+                if (items) {
+                    for (let i = 0; i < items.length; i++) {
+                        if (items[i].type.indexOf('image') !== -1) hasImage = true;
+                    }
+                }
+                if (!hasImage) return;
+            }
+            if (currentBase64Image) {
+                clearSelectedImage();
+            }
+            handlePasteEvent(e, true);
+        });
+
+        function handleImageFile(file, customName = null, autoExtract = false) {
+            if (!file.type.startsWith('image/')) {
+                showMessage('Vui lòng chỉ chọn hoặc dán tệp hình ảnh (JPG, PNG, WEBP).', 'error');
+                return;
+            }
+
+            // Reset input file để có thể chọn/paste lại cùng tên file nhiều lần liên tiếp
+            imageInput.value = '';
+            fileNameDisplay.textContent = customName || file.name;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const rawDataUrl = event.target.result;
+                const img = new Image();
+                img.onload = () => {
+                    // Tiền xử lý ảnh: Phóng to nhẹ nếu ảnh ngang bị nén & tăng độ tương phản để đọc rõ chữ đỏ trên nền xám đậm
+                    const canvas = document.createElement('canvas');
+                    const targetWidth = Math.max(img.width, 1800);
+                    const scale = targetWidth / img.width;
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.filter = 'contrast(1.12) saturate(1.1)';
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const enhancedDataUrl = canvas.toDataURL('image/png');
+                    imagePreview.src = enhancedDataUrl;
+                    currentMimeType = 'image/png';
+                    currentBase64Image = enhancedDataUrl.split(',')[1];
+
+                    uploadPlaceholder.classList.add('hidden');
+                    previewContainer.classList.remove('hidden');
+                    extractBtn.disabled = false;
+                    hideMessage();
+
+                    if (autoExtract && employeeNameInput.value.trim()) {
+                        setTimeout(() => {
+                            if (!isExtracting) extractBtn.click();
+                        }, 50);
+                    }
+                };
+                img.onerror = () => {
+                    imagePreview.src = rawDataUrl;
+                    currentMimeType = file.type;
+                    currentBase64Image = rawDataUrl.split(',')[1];
+                    uploadPlaceholder.classList.add('hidden');
+                    previewContainer.classList.remove('hidden');
+                    extractBtn.disabled = false;
+                };
+                img.src = rawDataUrl;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearSelectedImage() {
+            currentBase64Image = null;
+            imageInput.value = '';
+            imagePreview.src = '';
+            if (iosPasteBox) iosPasteBox.innerHTML = '';
+            previewContainer.classList.add('hidden');
+            uploadPlaceholder.classList.remove('hidden');
+            extractBtn.disabled = true;
+        }
+
+        removeImageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            clearSelectedImage();
+            hideMessage();
+        });
+
+        // --- Date Parsing & Normalization ---
+        function parseToISODate(rawDateStr, dayOfWeekStr) {
+            if (!rawDateStr) return null;
+            const clean = rawDateStr.trim().toLowerCase().replace(/[,]/g, ' ');
+
+            // 1. YYYY-MM-DD
+            const isoMatch = clean.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (isoMatch) {
+                return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+            }
+
+            // 2. DD/MM or DD-MM (with optional YYYY)
+            const dmyMatch = clean.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?$/);
+            if (dmyMatch) {
+                const day = parseInt(dmyMatch[1], 10);
+                const month = parseInt(dmyMatch[2], 10);
+                let year = dmyMatch[3] ? parseInt(dmyMatch[3], 10) : inferYearForDate(day, month, dayOfWeekStr);
+                if (year < 100) year += 2000;
+                return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            }
+
+            // 3. DD-Mon or DD Mon (e.g., 14-Dec, 14 Dec, 14 Thg 12)
+            const dMonMatch = clean.match(/(\d{1,2})[\s\-\/]+([a-zA-ZÀ-ỹ0-9\s]+)/);
+            if (dMonMatch) {
+                const day = parseInt(dMonMatch[1], 10);
+                const monToken = dMonMatch[2].trim();
+                let month = null;
+                for (const [key, val] of Object.entries(MONTH_MAP)) {
+                    if (monToken.startsWith(key)) {
+                        month = val;
+                        break;
+                    }
+                }
+                if (month && day >= 1 && day <= 31) {
+                    const yearMatch = clean.match(/(20\d{2})/);
+                    let year = yearMatch ? parseInt(yearMatch[1], 10) : inferYearForDate(day, month, dayOfWeekStr);
+                    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                }
+            }
+
+            // 4. Mon-DD or Mon DD (e.g., Dec-14, Dec 14)
+            const monDMatch = clean.match(/([a-zA-ZÀ-ỹ]+)[\s\-\/]+(\d{1,2})/);
+            if (monDMatch) {
+                const monToken = monDMatch[1].trim();
+                const day = parseInt(monDMatch[2], 10);
+                let month = null;
+                for (const [key, val] of Object.entries(MONTH_MAP)) {
+                    if (monToken.startsWith(key)) {
+                        month = val;
+                        break;
+                    }
+                }
+                if (month && day >= 1 && day <= 31) {
+                    const yearMatch = clean.match(/(20\d{2})/);
+                    let year = yearMatch ? parseInt(yearMatch[1], 10) : inferYearForDate(day, month, dayOfWeekStr);
+                    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                }
+            }
+
+            return null;
+        }
+
+        function inferYearForDate(day, month, dayOfWeekStr) {
+            const targetDow = normalizeDayOfWeek(dayOfWeekStr);
+            if (targetDow !== null) {
+                const candidateYears = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() + 1, now.getFullYear() - 2];
+                for (const y of candidateYears) {
+                    const d = new Date(y, month - 1, day);
+                    if (d.getMonth() === month - 1 && d.getDate() === day && d.getDay() === targetDow) {
+                        return y;
+                    }
+                }
+            }
+            return viewYear;
+        }
+
+        function normalizeDayOfWeek(str) {
+            if (!str) return null;
+            const s = str.toLowerCase().trim();
+            if (s.includes('2') || s.includes('mon')) return 1;
+            if (s.includes('3') || s.includes('tue')) return 2;
+            if (s.includes('4') || s.includes('wed')) return 3;
+            if (s.includes('5') || s.includes('thu')) return 4;
+            if (s.includes('6') || s.includes('fri')) return 5;
+            if (s.includes('7') || s.includes('sat')) return 6;
+            if (s.includes('cn') || s.includes('chủ nhật') || s.includes('sun')) return 0;
+            return null;
+        }
+
+        // --- Gemini API Extraction ---
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        extractBtn.addEventListener('click', async () => {
+            if (isExtracting) return;
+            const targetName = employeeNameInput.value.trim();
+            if (!targetName) {
+                showMessage('Vui lòng nhập tên nhân viên cần tìm kiếm.', 'warning');
+                employeeNameInput.focus();
+                return;
+            }
+            if (!currentBase64Image) {
+                showMessage('Vui lòng chọn hoặc dán hình ảnh bảng lịch làm việc.', 'warning');
+                return;
+            }
+
+            // UI State: Loading (at bottom so top calendar stays steady)
+            isExtracting = true;
+            hideMessage();
+            emptyState.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            loadingState.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            extractBtn.disabled = true;
+
+            const prompt = `
+                Bạn là hệ thống OCR bảng phân ca làm việc (Planning Schedule) có độ chính xác tuyệt đối.
+                Hãy tìm hàng (row) của nhân viên có tên: "${targetName}" (hàng này nằm ở cuối hoặc giữa bảng, ví dụ MSNV 20258755 - TRẦN THỊ TRÂM).
+
+                HƯỚNG DẪN ĐỌC TỪ TRÁI SANG PHẢI TRÊN CÙNG MỘT HÀNG NGANG CỦA "${targetName}":
+                Bảng có ĐÚNG 7 KHỐI NGÀY từ trái sang phải, mỗi khối ngày gồm 3 cột nhỏ [Giờ vào | Giờ về | Nghỉ]:
+                - day1_Mon (Cột 1 - Thứ 2, ví dụ 14-Dec): Đọc 3 cột nhỏ đầu tiên của hàng nhân viên.
+                - day2_Tue (Cột 2 - Thứ 3, ví dụ 15-Dec): Đọc 3 cột nhỏ tiếp theo.
+                - day3_Wed (Cột 3 - Thứ 4, ví dụ 16-Dec): Đọc 3 cột nhỏ tiếp theo.
+                - day4_Thu (Cột 4 - Thứ 5, ví dụ 17-Dec): Đọc 3 cột nhỏ tiếp theo (lưu ý ô nền xám đậm có chữ "13H-22H").
+                - day5_Fri (Cột 5 - Thứ 6, ví dụ 18-Dec): Đọc 3 cột nhỏ tiếp theo (ví dụ "6H30-15H30").
+                - day6_Sat (Cột 6 - Thứ 7, ví dụ 19-Dec): Đọc 3 cột nhỏ tiếp theo (lưu ý ô nền xám đậm có chữ MÀU ĐỎ như "11H-20H" hoặc "13H-22H").
+                - day7_Sun (Cột 7 - Chủ Nhật, ví dụ 20-Dec): Đọc 3 cột nhỏ cuối cùng (nếu ô Giờ vào/Giờ về trống và ô thứ 3 có chữ "NC" -> isOff = true, rawShift = "NC").
+
+                QUY TẮC QUAN TRỌNG:
+                - Không bao giờ được dừng lại ở day3_Wed! Bắt buộc phải dò mắt ngang hết sang tận mép phải của ảnh để điền đủ cả 7 đối tượng: day1_Mon, day2_Tue, day3_Wed, day4_Thu, day5_Fri, day6_Sat, day7_Sun.
+                - Nếu ô thứ 3 ("Nghỉ") có chữ "NC" hoặc "OFF" -> isOff = true, rawShift = "NC", note = "NC".
+                - Nếu ô thứ 3 có chữ "GOM HÀNG" và vẫn có giờ làm -> isOff = false, rawShift ghi giờ làm, note = "GOM HÀNG".
+            `;
+
+            const dayCellSchema = {
+                type: "OBJECT",
+                properties: {
+                    date: { type: "STRING", description: "Ngày trên tiêu đề cột (ví dụ: 14-Dec, 15-Dec, 16-Dec, 17-Dec, 18-Dec, 19-Dec, 20-Dec)" },
+                    rawShift: { type: "STRING", description: "Giờ làm việc nguyên bản (ví dụ: 6H30-10H30, 6H30-15H30, 13H-22H, 11H-20H) hoặc NC nếu nghỉ" },
+                    startTime: { type: "STRING", description: "Giờ bắt đầu HH:mm (ví dụ 13:00), để trống nếu nghỉ" },
+                    endTime: { type: "STRING", description: "Giờ kết thúc HH:mm (ví dụ 22:00), để trống nếu nghỉ" },
+                    isOff: { type: "BOOLEAN", description: "True nếu nghỉ (NC/OFF), False nếu có ca làm" },
+                    note: { type: "STRING", description: "Ghi chú ở cột Nghỉ (NC, GOM HÀNG, hoặc rỗng)" }
+                },
+                required: ["date", "rawShift", "isOff"]
+            };
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: currentMimeType,
+                                    data: currentBase64Image
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    temperature: 0.05,
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            found: { type: "BOOLEAN", description: "Có tìm thấy nhân viên trong bảng không" },
+                            employeeName: { type: "STRING", description: "Họ và tên đầy đủ đọc được từ bảng" },
+                            employeeId: { type: "STRING", description: "Mã số nhân viên (MSNV)" },
+                            department: { type: "STRING", description: "Tên bộ phận / tiêu đề bảng" },
+                            weekStartDate: { type: "STRING", description: "Ngày đầu tiên của tuần ở Cột 1 Thứ 2 (ví dụ: 14-Dec)" },
+                            day1_Mon: dayCellSchema,
+                            day2_Tue: dayCellSchema,
+                            day3_Wed: dayCellSchema,
+                            day4_Thu: dayCellSchema,
+                            day5_Fri: dayCellSchema,
+                            day6_Sat: dayCellSchema,
+                            day7_Sun: dayCellSchema
+                        },
+                        required: ["found", "day1_Mon", "day2_Tue", "day3_Wed", "day4_Thu", "day5_Fri", "day6_Sat", "day7_Sun"]
+                    }
+                }
+            };
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const responseText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!responseText) {
+                    throw new Error("Không nhận được phản hồi hợp lệ từ AI.");
+                }
+
+                const parsedData = JSON.parse(responseText);
+                loadingState.classList.add('hidden');
+                extractBtn.disabled = false;
+
+                // Gom 7 trường tường minh thành mảng 7 ngày chuẩn từ Thứ 2 -> CN
+                const fixedWeekSlots = [
+                    { key: 'day1_Mon', col: 1, dow: 'Thứ 2' },
+                    { key: 'day2_Tue', col: 2, dow: 'Thứ 3' },
+                    { key: 'day3_Wed', col: 3, dow: 'Thứ 4' },
+                    { key: 'day4_Thu', col: 4, dow: 'Thứ 5' },
+                    { key: 'day5_Fri', col: 5, dow: 'Thứ 6' },
+                    { key: 'day6_Sat', col: 6, dow: 'Thứ 7' },
+                    { key: 'day7_Sun', col: 7, dow: 'CN' }
+                ];
+
+                parsedData.schedule = fixedWeekSlots
+                    .filter(slot => parsedData[slot.key])
+                    .map(slot => ({
+                        columnIndex: slot.col,
+                        dayOfWeek: slot.dow,
+                        ...parsedData[slot.key]
+                    }));
+
+                if (!parsedData.found || parsedData.schedule.length === 0) {
+                    isExtracting = false;
+                    showMessage(`Không tìm thấy nhân viên "${targetName}" trong hình ảnh này. Vui lòng kiểm tra lại chính tả tên hoặc chất lượng ảnh.`, 'warning');
+                    if (Object.keys(store.records).length === 0) {
+                        emptyState.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                // Merge & overwrite updated days into monthly store
+                await mergeScheduleIntoStore(parsedData, targetName);
+                isExtracting = false;
+
+            } catch (error) {
+                console.error("Extraction Error:", error);
+                isExtracting = false;
+                loadingState.classList.add('hidden');
+                extractBtn.disabled = false;
+                if (Object.keys(store.records).length === 0) {
+                    emptyState.classList.remove('hidden');
+                }
+                showMessage('Đã xảy ra lỗi khi phân tích hình ảnh. Vui lòng thử lại sau giây lát.', 'error');
+            }
+        });
+
+        // --- Merge Schedule Into Monthly Store (Fixes 7-day sequential mapping & overwrites updated shifts) ---
+        async function mergeScheduleIntoStore(data, fallbackName) {
+            // Không xóa lịch cũ nếu AI chỉ đọc tên nhân viên hơi khác định dạng.
+            const normalizeName = value => (value || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+
+            const currentName = normalizeName(store.employeeName);
+            const incomingName = normalizeName(data.employeeName || fallbackName);
+            if (currentName && incomingName && currentName !== incomingName &&
+                Object.keys(store.records).length > 0) {
+                showMessage(
+                    `Tên nhân viên trong ảnh (${data.employeeName || fallbackName}) khác với lịch đang lưu (${store.employeeName}). Không tự động xóa lịch cũ để tránh mất dữ liệu.`,
+                    'warning'
+                );
+                return;
+            }
+
+            store.employeeName = data.employeeName || fallbackName.toUpperCase();
+            if (data.employeeId) store.employeeId = data.employeeId;
+            if (data.department) store.department = data.department;
+
+            const rawItems = [...(data.schedule || [])].sort(
+                (a, b) => (a.columnIndex || 0) - (b.columnIndex || 0)
+            );
+
+            // Ngày bắt đầu tuần chỉ là phương án dự phòng, không được ghi đè
+            // ngày riêng của từng cột nếu ngày đó đọc được và hợp lệ.
+            let anchorMonday = null;
+            if (data.weekStartDate) {
+                const startIso = parseToISODate(data.weekStartDate, 'Thứ 2');
+                if (startIso) {
+                    const [sy, sm, sd] = startIso.split('-').map(Number);
+                    anchorMonday = new Date(sy, sm - 1, sd);
+                    anchorMonday.setHours(12, 0, 0, 0);
+                }
+            }
+
+            if (!anchorMonday) {
+                for (let idx = 0; idx < rawItems.length; idx++) {
+                    const item = rawItems[idx];
+                    const itemIso = parseToISODate(item.date, item.dayOfWeek);
+                    if (!itemIso) continue;
+
+                    const [iy, im, id] = itemIso.split('-').map(Number);
+                    const itemDate = new Date(iy, im - 1, id);
+                    const colOffset = Number(item.columnIndex) >= 1 && Number(item.columnIndex) <= 7
+                        ? Number(item.columnIndex) - 1
+                        : idx;
+                    anchorMonday = new Date(itemDate);
+                    anchorMonday.setDate(itemDate.getDate() - colOffset);
+                    anchorMonday.setHours(12, 0, 0, 0);
+                    break;
+                }
+            }
+
+            const expectedWeekdays = [1, 2, 3, 4, 5, 6, 0];
+            const usedKeysInBatch = new Set();
+            let addedCount = 0;
+            let updatedCount = 0;
+            let unchangedCount = 0;
+            let firstMergedDate = null;
+
+            rawItems.forEach((item, idx) => {
+                const colOffset = Number(item.columnIndex) >= 1 && Number(item.columnIndex) <= 7
+                    ? Number(item.columnIndex) - 1
+                    : idx;
+
+                const parsedItemDate = parseToISODate(item.date, item.dayOfWeek);
+                let isoKey = null;
+
+                // 1) Ưu tiên ngày cụ thể của từng cột nếu thứ trong tuần khớp cột.
+                if (parsedItemDate) {
+                    const [py, pm, pd] = parsedItemDate.split('-').map(Number);
+                    const parsedDate = new Date(py, pm - 1, pd);
+                    if (parsedDate.getDay() === expectedWeekdays[colOffset]) {
+                        isoKey = parsedItemDate;
+                    }
+                }
+
+                // 2) Nếu ngày OCR không hợp lệ/sai thứ, dùng tuần bắt đầu + vị trí cột.
+                if (!isoKey && anchorMonday) {
+                    const seqDate = new Date(anchorMonday);
+                    seqDate.setDate(anchorMonday.getDate() + colOffset);
+                    isoKey = formatDateKey(seqDate);
+                }
+
+                // 3) Cuối cùng mới dùng ngày OCR nếu không có thông tin tuần.
+                if (!isoKey) isoKey = parsedItemDate;
+                if (!isoKey) return;
+
+                // Không để một batch OCR ghi đè nhầm hai cột lên cùng một ngày.
+                if (usedKeysInBatch.has(isoKey)) {
+                    console.warn('Bỏ qua ngày trùng trong cùng ảnh:', isoKey, item);
+                    return;
+                }
+                usedKeysInBatch.add(isoKey);
+
+                const shiftInfo = classifyShift(item);
+                const normalizedDow = WEEKDAY_LABELS[colOffset] || item.dayOfWeek || '';
+                const nextRecord = {
+                    dateKey: isoKey,
+                    rawDate: item.date || isoKey,
+                    dayOfWeek: normalizedDow,
+                    rawShift: (item.rawShift || '').trim(),
+                    startTime: (item.startTime || '').trim(),
+                    endTime: (item.endTime || '').trim(),
+                    isOff: Boolean(item.isOff),
+                    note: (item.note || '').trim(),
+                    type: shiftInfo.type,
+                    label: shiftInfo.label,
+                    duration: shiftInfo.duration
+                };
+
+                const oldRec = store.records[isoKey];
+                if (!oldRec) {
+                    addedCount++;
+                } else {
+                    const fieldsToCompare = [
+                        'rawShift', 'startTime', 'endTime', 'isOff',
+                        'note', 'type', 'label', 'duration'
+                    ];
+                    const changed = fieldsToCompare.some(field =>
+                        String(oldRec[field] ?? '') !== String(nextRecord[field] ?? '')
+                    );
+                    if (changed) updatedCount++;
+                    else unchangedCount++;
+                }
+
+                // Ghi đè toàn bộ dữ liệu của ngày đã tồn tại bằng kết quả ảnh mới.
+                store.records[isoKey] = nextRecord;
+                if (!firstMergedDate) firstMergedDate = isoKey;
+            });
+
+            if (usedKeysInBatch.size === 0) {
+                showMessage('Không xác định được ngày trong ảnh. Vui lòng kiểm tra tiêu đề ngày của bảng phân ca.', 'warning');
+                return;
+            }
+
+            if (firstMergedDate) {
+                const [y, m, d] = firstMergedDate.split('-').map(Number);
+                viewYear = y;
+                viewMonth = m - 1;
+                currentWeekMonday = getMonday(new Date(y, m - 1, d));
+                if (!selectedDateKey || !store.records[selectedDateKey]) {
+                    selectedDateKey = firstMergedDate;
+                }
+            }
+
+            clearSelectedImage();
+            renderAllViews();
+            await saveStore();
+
+            const statusMsg = `Đã lưu ${addedCount} ngày mới, cập nhật ${updatedCount} ngày thay đổi` +
+                (unchangedCount ? `, giữ nguyên ${unchangedCount} ngày không đổi` : '') +
+                ` (${store.employeeName}).`;
+            showMessage(statusMsg, 'success');
+        }
+
+        // --- Helper: Shift Classification & Duration ---
+        function classifyShift(item) {
+            const raw = (item.rawShift || '').toUpperCase().trim();
+            const note = (item.note || '').toUpperCase().trim();
+
+            if (item.isOff || raw === 'NC' || raw === 'OFF' || raw === '') {
+                return {
+                    type: 'off',
+                    label: note && note !== 'NC' ? `Nghỉ (${note})` : 'Nghỉ ca (NC)',
+                    duration: 0
+                };
+            }
+
+            let startHour = 0, startMin = 0, endHour = 0, endMin = 0;
+            if (item.startTime && item.endTime && item.startTime.includes(':')) {
+                [startHour, startMin] = item.startTime.split(':').map(Number);
+                [endHour, endMin] = item.endTime.split(':').map(Number);
+            } else {
+                const match = raw.match(/(\d{1,2})H(\d{0,2})\s*-\s*(\d{1,2})H(\d{0,2})/);
+                if (match) {
+                    startHour = parseInt(match[1], 10);
+                    startMin = match[2] ? parseInt(match[2], 10) : 0;
+                    endHour = parseInt(match[3], 10);
+                    endMin = match[4] ? parseInt(match[4], 10) : 0;
+                }
+            }
+
+            let duration = 0;
+            if (endHour > startHour || (endHour === startHour && endMin > startMin)) {
+                duration = (endHour + endMin / 60) - (startHour + startMin / 60);
+            }
+
+            if (duration > 0 && duration <= 5) {
+                return { type: 'short', label: 'Ca ngắn', duration };
+            }
+            if (startHour >= 12) {
+                return { type: 'afternoon', label: 'Ca chiều / tối', duration };
+            }
+            if (startHour > 0 && startHour < 11) {
+                return { type: 'morning', label: 'Ca sáng', duration };
+            }
+            return { type: 'mid', label: 'Ca giữa', duration };
+        }
+
+        function formatHours(hours) {
+            if (!hours || hours <= 0) return '0h';
+            const whole = Math.floor(hours);
+            const mins = Math.round((hours - whole) * 60);
+            return mins > 0 ? `${whole}h${mins}` : `${whole}h`;
+        }
+
+        function getShiftStyles(type) {
+            switch (type) {
+                case 'off':
+                    return {
+                        cellBg: 'bg-red-50/60 hover:bg-red-50',
+                        pillBg: 'bg-red-100 text-red-700 border-red-200',
+                        badgeBg: 'bg-red-100 text-red-700 border-red-200',
+                        cardBorder: 'border-red-200 bg-red-50/40',
+                        barColor: 'bg-red-400',
+                        icon: 'coffee',
+                        iconColor: 'text-red-500'
+                    };
+                case 'short':
+                    return {
+                        cellBg: 'bg-sky-50/40 hover:bg-sky-50/80',
+                        pillBg: 'bg-sky-100 text-sky-900 border-sky-300',
+                        badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',
+                        cardBorder: 'border-sky-200 bg-sky-50/30',
+                        barColor: 'bg-sky-500',
+                        icon: 'zap',
+                        iconColor: 'text-sky-600'
+                    };
+                case 'afternoon':
+                    return {
+                        cellBg: 'bg-slate-100/70 hover:bg-slate-100',
+                        pillBg: 'bg-slate-700 text-white border-slate-800',
+                        badgeBg: 'bg-slate-200 text-slate-800 border-slate-300',
+                        cardBorder: 'border-slate-300 bg-slate-100/60',
+                        barColor: 'bg-slate-700',
+                        icon: 'sunset',
+                        iconColor: 'text-slate-700'
+                    };
+                case 'morning':
+                    return {
+                        cellBg: 'bg-amber-50/40 hover:bg-amber-50/80',
+                        pillBg: 'bg-amber-100 text-amber-900 border-amber-300',
+                        badgeBg: 'bg-amber-100 text-amber-800 border-amber-200',
+                        cardBorder: 'border-amber-200 bg-amber-50/30',
+                        barColor: 'bg-amber-500',
+                        icon: 'sun',
+                        iconColor: 'text-amber-600'
+                    };
+                default:
+                    return {
+                        cellBg: 'bg-indigo-50/40 hover:bg-indigo-50/80',
+                        pillBg: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+                        badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+                        cardBorder: 'border-indigo-200 bg-indigo-50/30',
+                        barColor: 'bg-indigo-600',
+                        icon: 'clock',
+                        iconColor: 'text-indigo-600'
+                    };
+            }
+        }
+
+        function getGomHangBadge(note, compact = false) {
+            if (!note) return '';
+            const upper = note.toUpperCase().trim();
+            if (upper === 'NC' || upper === 'OFF') return '';
+
+            if (upper.includes('GOM')) {
+                return compact
+                    ? `<span class="mt-0.5 inline-flex items-center justify-center gap-0.5 px-1 py-[1px] rounded bg-teal-600 text-white text-[8px] sm:text-[10px] font-bold tracking-tight leading-none shadow-2xs truncate max-w-full">
+                           <span class="hidden sm:inline">📦</span> GOM HÀNG
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-600 text-white text-[10px] sm:text-[11px] font-bold shadow-2xs">
+                           📦 GOM HÀNG
+                       </span>`;
+            }
+
+            return compact
+                ? `<span class="mt-0.5 inline-block px-1 py-[1px] rounded bg-purple-600 text-white text-[8px] sm:text-[10px] font-bold leading-none truncate max-w-full">${note}</span>`
+                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-600 text-white text-[10px] sm:text-[11px] font-bold">${note}</span>`;
+        }
+
+        // --- Render Master Function ---
+        function renderAllViews() {
+            emptyState.classList.add('hidden');
+            resultContainer.classList.remove('hidden');
+
+            const name = store.employeeName || 'NHÂN VIÊN';
+            document.getElementById('empNameDisplay').textContent = name;
+            document.getElementById('empIdBadge').textContent = store.employeeId ? `MSNV: ${store.employeeId}` : 'MSNV: ---';
+            document.getElementById('departmentBadge').textContent = store.department || 'Lịch tháng tổng hợp';
+
+            const nameParts = name.trim().split(' ');
+            const initials = nameParts.length >= 2
+                ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
+                : name.substring(0, 2).toUpperCase();
+            document.getElementById('avatarInitials').textContent = initials;
+
+            currentMonthLabel.textContent = `Tháng ${viewMonth + 1}, ${viewYear}`;
+
+            const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
+            const monthRecords = Object.values(store.records)
+                .filter(r => r.dateKey.startsWith(monthPrefix))
+                .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+            let monthWorkDays = 0;
+            let monthOffDays = 0;
+            let monthHours = 0;
+
+            monthRecords.forEach(r => {
+                if (r.isOff) {
+                    monthOffDays++;
+                } else {
+                    monthWorkDays++;
+                    monthHours += r.duration || 0;
+                }
+            });
+
+            document.getElementById('statWorkDays').textContent = `${monthWorkDays} ngày`;
+            document.getElementById('statOffDays').textContent = `${monthOffDays} ngày`;
+            document.getElementById('statTotalHours').textContent = formatHours(monthHours);
+
+            renderMonthCalendarGrid();
+            renderSelectedDayBanner();
+            renderWeeklySection();
+            renderTimelineView(monthRecords);
+
+            lucide.createIcons();
+        }
+
+        // --- Render Mobile & Desktop Selected Day Detail Banner ---
+        function renderSelectedDayBanner() {
+            if (!selectedDateKey || !store.records[selectedDateKey]) {
+                selectedDayBanner.classList.add('hidden');
+                return;
+            }
+            const rec = store.records[selectedDateKey];
+            const [y, m, d] = selectedDateKey.split('-');
+            const styles = getShiftStyles(rec.type);
+
+            selectedDayBanner.classList.remove('hidden');
+            selectedDayIconBox.textContent = `${d}/${m}`;
+            selectedDayIconBox.className = `w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-extrabold text-xs border ${styles.badgeBg}`;
+
+            const noteText = (rec.note && rec.note.toUpperCase() !== 'NC') ? ` • [${rec.note.toUpperCase()}]` : '';
+            selectedDayTitle.textContent = `${rec.dayOfWeek || ''} (${d}/${m}/${y}) • ${rec.label}${noteText}`;
+            selectedDayShift.innerHTML = rec.isOff
+                ? 'Nghỉ ca (NC)'
+                : `<span class="inline-flex items-center gap-1.5 flex-wrap">${rec.rawShift} ${getGomHangBadge(rec.note, false)}</span>`;
+            selectedDayShift.className = `text-xs sm:text-sm font-bold mt-0.5 ${rec.isOff ? 'text-red-600' : 'text-blue-700'}`;
+            selectedDayDuration.textContent = rec.isOff ? '0h' : formatHours(rec.duration);
+        }
+
+        // --- Render Full Month Calendar Matrix (Monday -> Sunday) ---
+        function renderMonthCalendarGrid() {
+            monthGridBody.innerHTML = '';
+
+            const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
+            const lastDayOfMonth = new Date(viewYear, viewMonth + 1, 0);
+            const daysInMonth = lastDayOfMonth.getDate();
+
+            const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+            const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+            const todayKey = formatDateKey(new Date());
+
+            for (let cellIdx = 0; cellIdx < totalCells; cellIdx++) {
+                const dayNumber = cellIdx - startOffset + 1;
+                const isWeekendCol = (cellIdx % 7 === 5) || (cellIdx % 7 === 6);
+
+                if (dayNumber < 1 || dayNumber > daysInMonth) {
+                    const emptyCell = document.createElement('div');
+                    emptyCell.className = `min-h-[70px] sm:min-h-[108px] p-1 sm:p-2 ${isWeekendCol ? 'bg-slate-100/50' : 'bg-slate-50/60'}`;
+                    monthGridBody.appendChild(emptyCell);
+                    continue;
+                }
+
+                const dateKey = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(dayNumber).padStart(2, '0')}`;
+                const record = store.records[dateKey];
+                const isToday = dateKey === todayKey;
+                const isSelected = dateKey === selectedDateKey;
+
+                const cell = document.createElement('div');
+                if (record) {
+                    const styles = getShiftStyles(record.type);
+                    const fullShiftText = record.isOff
+                        ? 'Nghỉ (NC)'
+                        : record.rawShift;
+                    const gomHangBadgeHtml = getGomHangBadge(record.note, true);
+
+                    cell.className = `touch-card cursor-pointer min-h-[76px] sm:min-h-[108px] p-1 sm:p-2 flex flex-col justify-between transition-all ${styles.cellBg} ${isSelected ? 'ring-2 ring-inset ring-blue-600' : ''}`;
+                    cell.innerHTML = `
+                        <div class="flex items-center justify-between gap-0.5">
+                            <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-bold ${isToday ? 'bg-blue-600 text-white shadow-xs' : (isWeekendCol ? 'text-emerald-700' : 'text-slate-800')}">
+                                ${dayNumber}
+                            </span>
+                            ${!record.isOff && record.duration > 0
+                                ? `<span class="hidden sm:inline text-[10px] font-semibold text-slate-600 bg-white/80 px-1.5 py-0.5 rounded border border-slate-200/70">+${formatHours(record.duration)}</span>`
+                                : ''}
+                        </div>
+                        <div class="mt-1 flex flex-col">
+                            <div class="px-0.5 sm:px-2 py-0.5 sm:py-1 rounded-md sm:rounded-lg border text-[9px] sm:text-xs font-bold tracking-tighter sm:tracking-tight text-center leading-tight break-words whitespace-normal ${styles.pillBg}">
+                                <span>${fullShiftText}</span>
+                            </div>
+                            ${gomHangBadgeHtml}
+                            <div class="text-[10px] text-slate-500 font-medium truncate mt-0.5 hidden sm:block text-center">
+                                ${record.label}
+                            </div>
+                        </div>
+                    `;
+
+                    cell.addEventListener('click', () => {
+                        selectedDateKey = dateKey;
+                        const [cy, cm, cd] = dateKey.split('-').map(Number);
+                        currentWeekMonday = getMonday(new Date(cy, cm - 1, cd));
+                        renderMonthCalendarGrid();
+                        renderSelectedDayBanner();
+                        renderWeeklySection();
+                    });
+                } else {
+                    cell.className = `min-h-[70px] sm:min-h-[108px] p-1 sm:p-2 flex flex-col justify-between ${isWeekendCol ? 'bg-emerald-50/15' : 'bg-white'}`;
+                    cell.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-medium ${isToday ? 'bg-blue-600 text-white font-bold' : 'text-slate-400'}">
+                                ${dayNumber}
+                            </span>
+                        </div>
+                        <div class="text-[10px] text-slate-300 text-center pb-1 hidden sm:block">—</div>
+                    `;
+                }
+
+                monthGridBody.appendChild(cell);
+            }
+        }
+
+        // --- Render Weekly Schedule Section (Mon -> Sun) ---
+        function renderWeeklySection() {
+            const monday = new Date(currentWeekMonday);
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+
+            const startStr = `${String(monday.getDate()).padStart(2, '0')}/${String(monday.getMonth() + 1).padStart(2, '0')}`;
+            const endStr = `${String(sunday.getDate()).padStart(2, '0')}/${String(sunday.getMonth() + 1).padStart(2, '0')}`;
+            currentWeekLabel.textContent = `Tuần ${startStr} – ${endStr}`;
+
+            weeklyCardsGrid.innerHTML = '';
+            const dayNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+            const todayKey = formatDateKey(new Date());
+
+            let weekHours = 0;
+            let weekWorkDays = 0;
+
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const key = formatDateKey(d);
+                const info = store.records[key];
+                const isToday = key === todayKey;
+                const isWeekend = i >= 5;
+                const dateDisplay = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+                const card = document.createElement('div');
+                if (info) {
+                    if (!info.isOff) {
+                        weekHours += info.duration;
+                        weekWorkDays++;
+                    }
+                    const styles = getShiftStyles(info.type);
+                    const gomHangBadge = getGomHangBadge(info.note, false);
+
+                    card.className = `rounded-xl border p-3 flex sm:flex-col justify-between items-center sm:items-stretch gap-2 transition-all ${styles.cardBorder} ${isToday ? 'ring-2 ring-blue-500' : ''}`;
+                    card.innerHTML = `
+                        <div class="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1 min-w-0">
+                            <div class="flex items-center justify-between w-full gap-1">
+                                <span class="text-xs font-bold ${isWeekend ? 'text-emerald-700' : 'text-slate-800'}">${dayNames[i]}</span>
+                                <span class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-white/80 text-slate-600 border border-slate-200/70">${dateDisplay}</span>
+                            </div>
+                            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${styles.badgeBg}">
+                                ${info.label}
+                            </span>
+                        </div>
+                        <div class="text-right sm:text-left sm:mt-2 shrink-0">
+                            <div class="text-sm sm:text-base font-extrabold ${info.isOff ? 'text-red-600' : 'text-slate-900'}">
+                                ${info.isOff ? 'Nghỉ (NC)' : info.rawShift}
+                            </div>
+                            ${gomHangBadge ? `<div class="mt-1 flex justify-end sm:justify-start">${gomHangBadge}</div>` : ''}
+                            <div class="text-[11px] font-medium text-slate-500 mt-0.5">
+                                ${info.isOff ? '0 giờ' : `${formatHours(info.duration)}`}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    card.className = `rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3 flex sm:flex-col justify-between items-center sm:items-stretch gap-2 ${isToday ? 'ring-2 ring-blue-500' : ''}`;
+                    card.innerHTML = `
+                        <div class="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1">
+                            <div class="flex items-center justify-between w-full gap-1">
+                                <span class="text-xs font-semibold ${isWeekend ? 'text-emerald-700' : 'text-slate-500'}">${dayNames[i]}</span>
+                                <span class="text-[11px] text-slate-400">${dateDisplay}</span>
+                            </div>
+                        </div>
+                        <div class="text-xs text-slate-400 sm:mt-3 font-medium">Chưa có lịch</div>
+                    `;
+                }
+
+                weeklyCardsGrid.appendChild(card);
+            }
+
+            currentWeekStats.textContent = `${weekWorkDays} ca • ${formatHours(weekHours)}`;
+        }
+
+        prevWeekBtn.addEventListener('click', () => {
+            currentWeekMonday.setDate(currentWeekMonday.getDate() - 7);
+            renderWeeklySection();
+        });
+
+        nextWeekBtn.addEventListener('click', () => {
+            currentWeekMonday.setDate(currentWeekMonday.getDate() + 7);
+            renderWeeklySection();
+        });
+
+        // --- Render Timeline Visualization ---
+        function renderTimelineView(monthRecords) {
+            const timelineRows = document.getElementById('timelineRows');
+            timelineRows.innerHTML = '';
+
+            if (monthRecords.length === 0) {
+                timelineRows.innerHTML = `<div class="text-center py-8 text-xs sm:text-sm text-slate-400">Chưa có dữ liệu ca làm việc nào trong Tháng ${viewMonth + 1}/${viewYear}.</div>`;
+                return;
+            }
+
+            const MIN_HOUR = 6;
+            const MAX_HOUR = 23;
+            const TOTAL_SPAN = MAX_HOUR - MIN_HOUR;
+
+            monthRecords.forEach(item => {
+                const styles = getShiftStyles(item.type);
+                const [y, m, d] = item.dateKey.split('-');
+                const row = document.createElement('div');
+                row.className = 'flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 py-2 border-b border-slate-100 last:border-0';
+
+                let barHtml = '';
+                if (item.isOff) {
+                    barHtml = `<div class="w-full h-7 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center text-xs font-medium text-red-600">Nghỉ ca (NC)</div>`;
+                } else {
+                    let sH = 8, sM = 0, eH = 17, eM = 0;
+                    const match = (item.rawShift || '').toUpperCase().match(/(\d{1,2})H(\d{0,2})\s*-\s*(\d{1,2})H(\d{0,2})/);
+                    if (match) {
+                        sH = parseInt(match[1], 10);
+                        sM = match[2] ? parseInt(match[2], 10) : 0;
+                        eH = parseInt(match[3], 10);
+                        eM = match[4] ? parseInt(match[4], 10) : 0;
+                    }
+                    const startDec = Math.max(MIN_HOUR, sH + sM / 60);
+                    const endDec = Math.min(MAX_HOUR, eH + eM / 60);
+                    const leftPct = ((startDec - MIN_HOUR) / TOTAL_SPAN) * 100;
+                    const widthPct = Math.max(8, ((endDec - startDec) / TOTAL_SPAN) * 100);
+
+                    barHtml = `
+                        <div class="relative w-full h-7 bg-slate-100 rounded-lg overflow-hidden border border-slate-200/70">
+                            <div class="absolute top-0 bottom-0 ${styles.barColor} text-white text-[10px] sm:text-xs font-semibold flex items-center justify-center px-2 rounded-md shadow-xs" style="left: ${leftPct}%; width: ${widthPct}%;">
+                                ${item.rawShift}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <div class="w-full sm:w-44 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                        <span class="font-bold text-slate-800 text-xs sm:text-sm">${item.dayOfWeek || ''} (${d}/${m})</span>
+                        <span class="text-[11px] font-medium text-slate-500 sm:hidden">${item.isOff ? 'Nghỉ' : formatHours(item.duration)}</span>
+                    </div>
+                    <div class="flex-1">${barHtml}</div>
+                `;
+                timelineRows.appendChild(row);
+            });
+        }
+
+        // --- Month Navigation ---
+        prevMonthBtn.addEventListener('click', () => {
+            viewMonth--;
+            if (viewMonth < 0) {
+                viewMonth = 11;
+                viewYear--;
+            }
+            currentWeekMonday = getMonday(new Date(viewYear, viewMonth, 1));
+            selectedDateKey = null;
+            renderAllViews();
+        });
+
+        nextMonthBtn.addEventListener('click', () => {
+            viewMonth++;
+            if (viewMonth > 11) {
+                viewMonth = 0;
+                viewYear++;
+            }
+            currentWeekMonday = getMonday(new Date(viewYear, viewMonth, 1));
+            selectedDateKey = null;
+            renderAllViews();
+        });
+
+        // --- View Switchers (Month / Week / Timeline) ---
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            const activeClass = ['bg-white', 'text-slate-900', 'shadow-xs', 'font-semibold'];
+            const inactiveClass = ['text-slate-600', 'font-medium'];
+
+            [viewMonthBtn, viewWeekBtn, viewTimelineBtn].forEach(btn => {
+                btn.classList.remove(...activeClass);
+                btn.classList.add(...inactiveClass);
+            });
+
+            monthCalendarView.classList.add('hidden');
+            weekCalendarView.classList.add('hidden');
+            timelineView.classList.add('hidden');
+
+            if (mode === 'month') {
+                viewMonthBtn.classList.add(...activeClass);
+                viewMonthBtn.classList.remove(...inactiveClass);
+                monthCalendarView.classList.remove('hidden');
+            } else if (mode === 'week') {
+                viewWeekBtn.classList.add(...activeClass);
+                viewWeekBtn.classList.remove(...inactiveClass);
+                weekCalendarView.classList.remove('hidden');
+            } else {
+                viewTimelineBtn.classList.add(...activeClass);
+                viewTimelineBtn.classList.remove(...inactiveClass);
+                timelineView.classList.remove('hidden');
+            }
+        }
+
+        viewMonthBtn.addEventListener('click', () => setViewMode('month'));
+        viewWeekBtn.addEventListener('click', () => setViewMode('week'));
+        viewTimelineBtn.addEventListener('click', () => setViewMode('timeline'));
+
+        // --- Notification Helpers (Top-Right Toast) ---
+        let toastTimeout = null;
+        window.hideMessage = hideMessage;
+        function showMessage(msg, type = 'info') {
+            if (toastTimeout) clearTimeout(toastTimeout);
+            messageBox.classList.remove(
+                'hidden',
+                'bg-red-50/95', 'border-red-200', 'text-red-800',
+                'bg-amber-50/95', 'border-amber-200', 'text-amber-900',
+                'bg-emerald-50/95', 'border-emerald-200', 'text-emerald-900',
+                'bg-blue-50/95', 'border-blue-200', 'text-blue-900'
+            );
+
+            if (type === 'error') {
+                messageBox.classList.add('bg-red-50/95', 'border-red-200', 'text-red-800');
+                messageIcon.setAttribute('data-lucide', 'alert-circle');
+            } else if (type === 'warning') {
+                messageBox.classList.add('bg-amber-50/95', 'border-amber-200', 'text-amber-900');
+                messageIcon.setAttribute('data-lucide', 'alert-triangle');
+            } else {
+                messageBox.classList.add('bg-emerald-50/95', 'border-emerald-200', 'text-emerald-900');
+                messageIcon.setAttribute('data-lucide', 'check-circle-2');
+            }
+
+            messageText.textContent = msg;
+            lucide.createIcons();
+
+            toastTimeout = setTimeout(() => {
+                hideMessage();
+            }, 4500);
+        }
+
+        function hideMessage() {
+            if (toastTimeout) clearTimeout(toastTimeout);
+            messageBox.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
