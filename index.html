@@ -820,25 +820,31 @@
                 const rawDataUrl = event.target.result;
                 const img = new Image();
                 img.onload = () => {
-                    // Tiền xử lý ảnh: Phóng to nhẹ nếu ảnh ngang bị nén & tăng độ tương phản để đọc rõ chữ đỏ trên nền xám đậm
-                    const canvas = document.createElement('canvas');
-                    const targetWidth = Math.max(img.width, 1800);
-                    const scale = targetWidth / img.width;
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
+                    try {
+                        // Chuẩn hóa kích thước ảnh (tối đa 1600px) & xuất JPEG để nhẹ, tương thích mọi trình duyệt (kể cả Safari/iOS)
+                        const canvas = document.createElement('canvas');
+                        const maxWidth = 1600;
+                        const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
+                        canvas.width = Math.max(1, Math.round(img.width * scale));
+                        canvas.height = Math.max(1, Math.round(img.height * scale));
 
-                    const ctx = canvas.getContext('2d');
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.filter = 'contrast(1.12) saturate(1.1)';
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-                    const enhancedDataUrl = canvas.toDataURL('image/png');
-                    imagePreview.src = enhancedDataUrl;
-                    currentMimeType = 'image/png';
-                    currentBase64Image = enhancedDataUrl.split(',')[1];
+                        const optimizedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                        imagePreview.src = optimizedDataUrl;
+                        currentMimeType = 'image/jpeg';
+                        currentBase64Image = optimizedDataUrl.split(',')[1];
+                    } catch (canvasErr) {
+                        // Fallback an toàn nếu canvas gặp giới hạn bộ nhớ
+                        imagePreview.src = rawDataUrl;
+                        currentMimeType = file.type || 'image/jpeg';
+                        currentBase64Image = rawDataUrl.split(',')[1];
+                    }
 
                     uploadPlaceholder.classList.add('hidden');
                     previewContainer.classList.remove('hidden');
@@ -853,13 +859,17 @@
                 };
                 img.onerror = () => {
                     imagePreview.src = rawDataUrl;
-                    currentMimeType = file.type;
+                    currentMimeType = file.type || 'image/jpeg';
                     currentBase64Image = rawDataUrl.split(',')[1];
                     uploadPlaceholder.classList.add('hidden');
                     previewContainer.classList.remove('hidden');
                     extractBtn.disabled = false;
+                    hideMessage();
                 };
                 img.src = rawDataUrl;
+            };
+            reader.onerror = () => {
+                showMessage('Không thể đọc tệp ảnh này. Vui lòng thử chọn ảnh khác.', 'error');
             };
             reader.readAsDataURL(file);
         }
@@ -976,7 +986,12 @@
                 try {
                     const response = await fetch(url, options);
                     if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`);
+                        let errDetail = `HTTP ${response.status}`;
+                        try {
+                            const errJson = await response.json();
+                            if (errJson?.error?.message) errDetail = errJson.error.message;
+                        } catch (_) {}
+                        throw new Error(errDetail);
                     }
                     return await response.json();
                 } catch (err) {
@@ -1137,154 +1152,110 @@
                 if (Object.keys(store.records).length === 0) {
                     emptyState.classList.remove('hidden');
                 }
-                showMessage('Đã xảy ra lỗi khi phân tích hình ảnh. Vui lòng thử lại sau giây lát.', 'error');
+                const reason = error?.message ? ` (${error.message})` : '';
+                showMessage(`Đã xảy ra lỗi khi phân tích hình ảnh${reason}. Vui lòng thử lại.`, 'error');
             }
         });
 
         // --- Merge Schedule Into Monthly Store (Fixes 7-day sequential mapping & overwrites updated shifts) ---
         async function mergeScheduleIntoStore(data, fallbackName) {
-            // Không xóa lịch cũ nếu AI chỉ đọc tên nhân viên hơi khác định dạng.
-            const normalizeName = value => (value || '')
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .replace(/đ/g, 'd')
-                .replace(/Đ/g, 'D')
-                .replace(/\s+/g, ' ')
-                .trim()
-                .toLowerCase();
-
-            const currentName = normalizeName(store.employeeName);
-            const incomingName = normalizeName(data.employeeName || fallbackName);
-            if (currentName && incomingName && currentName !== incomingName &&
+            if (store.employeeName && data.employeeName &&
+                store.employeeName.toLowerCase() !== data.employeeName.toLowerCase() &&
                 Object.keys(store.records).length > 0) {
-                showMessage(
-                    `Tên nhân viên trong ảnh (${data.employeeName || fallbackName}) khác với lịch đang lưu (${store.employeeName}). Không tự động xóa lịch cũ để tránh mất dữ liệu.`,
-                    'warning'
-                );
-                return;
+                store.records = {};
             }
 
             store.employeeName = data.employeeName || fallbackName.toUpperCase();
             if (data.employeeId) store.employeeId = data.employeeId;
             if (data.department) store.department = data.department;
 
-            const rawItems = [...(data.schedule || [])].sort(
-                (a, b) => (a.columnIndex || 0) - (b.columnIndex || 0)
-            );
+            // Sort schedule items by columnIndex (1..7) if provided
+            const rawItems = [...data.schedule].sort((a, b) => (a.columnIndex || 0) - (b.columnIndex || 0));
 
-            // Ngày bắt đầu tuần chỉ là phương án dự phòng, không được ghi đè
-            // ngày riêng của từng cột nếu ngày đó đọc được và hợp lệ.
+            // Determine the anchor Monday date for the 7-day week
             let anchorMonday = null;
             if (data.weekStartDate) {
                 const startIso = parseToISODate(data.weekStartDate, 'Thứ 2');
                 if (startIso) {
                     const [sy, sm, sd] = startIso.split('-').map(Number);
                     anchorMonday = new Date(sy, sm - 1, sd);
-                    anchorMonday.setHours(12, 0, 0, 0);
                 }
             }
 
             if (!anchorMonday) {
                 for (let idx = 0; idx < rawItems.length; idx++) {
                     const item = rawItems[idx];
-                    const itemIso = parseToISODate(item.date, item.dayOfWeek);
-                    if (!itemIso) continue;
-
-                    const [iy, im, id] = itemIso.split('-').map(Number);
-                    const itemDate = new Date(iy, im - 1, id);
-                    const colOffset = Number(item.columnIndex) >= 1 && Number(item.columnIndex) <= 7
-                        ? Number(item.columnIndex) - 1
-                        : idx;
-                    anchorMonday = new Date(itemDate);
-                    anchorMonday.setDate(itemDate.getDate() - colOffset);
-                    anchorMonday.setHours(12, 0, 0, 0);
-                    break;
+                    const iso = parseToISODate(item.date, item.dayOfWeek);
+                    if (iso) {
+                        const [iy, im, id] = iso.split('-').map(Number);
+                        const dObj = new Date(iy, im - 1, id);
+                        const colIdx = (item.columnIndex && item.columnIndex >= 1 && item.columnIndex <= 7)
+                            ? item.columnIndex - 1
+                            : idx;
+                        anchorMonday = new Date(dObj);
+                        anchorMonday.setDate(dObj.getDate() - colIdx);
+                        break;
+                    }
                 }
             }
 
-            const expectedWeekdays = [1, 2, 3, 4, 5, 6, 0];
-            const usedKeysInBatch = new Set();
             let addedCount = 0;
             let updatedCount = 0;
-            let unchangedCount = 0;
             let firstMergedDate = null;
+            const usedKeysInBatch = new Set();
 
             rawItems.forEach((item, idx) => {
-                const colOffset = Number(item.columnIndex) >= 1 && Number(item.columnIndex) <= 7
-                    ? Number(item.columnIndex) - 1
+                let isoKey = null;
+                const colOffset = (item.columnIndex && item.columnIndex >= 1 && item.columnIndex <= 7)
+                    ? item.columnIndex - 1
                     : idx;
 
-                const parsedItemDate = parseToISODate(item.date, item.dayOfWeek);
-                let isoKey = null;
-
-                // 1) Ưu tiên ngày cụ thể của từng cột nếu thứ trong tuần khớp cột.
-                if (parsedItemDate) {
-                    const [py, pm, pd] = parsedItemDate.split('-').map(Number);
-                    const parsedDate = new Date(py, pm - 1, pd);
-                    if (parsedDate.getDay() === expectedWeekdays[colOffset]) {
-                        isoKey = parsedItemDate;
-                    }
-                }
-
-                // 2) Nếu ngày OCR không hợp lệ/sai thứ, dùng tuần bắt đầu + vị trí cột.
-                if (!isoKey && anchorMonday) {
+                // Prioritize exact sequential date from anchorMonday when 7-day table is detected
+                if (anchorMonday && rawItems.length >= 2) {
                     const seqDate = new Date(anchorMonday);
                     seqDate.setDate(anchorMonday.getDate() + colOffset);
                     isoKey = formatDateKey(seqDate);
+                } else {
+                    isoKey = parseToISODate(item.date, item.dayOfWeek);
                 }
 
-                // 3) Cuối cùng mới dùng ngày OCR nếu không có thông tin tuần.
-                if (!isoKey) isoKey = parsedItemDate;
+                // Prevent duplicate key collision within the same 7-day batch
+                if (isoKey && usedKeysInBatch.has(isoKey) && anchorMonday) {
+                    const fallbackDate = new Date(anchorMonday);
+                    fallbackDate.setDate(anchorMonday.getDate() + idx);
+                    isoKey = formatDateKey(fallbackDate);
+                }
+
                 if (!isoKey) return;
-
-                // Không để một batch OCR ghi đè nhầm hai cột lên cùng một ngày.
-                if (usedKeysInBatch.has(isoKey)) {
-                    console.warn('Bỏ qua ngày trùng trong cùng ảnh:', isoKey, item);
-                    return;
-                }
                 usedKeysInBatch.add(isoKey);
 
+                const oldRec = store.records[isoKey];
                 const shiftInfo = classifyShift(item);
                 const normalizedDow = WEEKDAY_LABELS[colOffset] || item.dayOfWeek || '';
-                const nextRecord = {
+
+                if (oldRec && (oldRec.rawShift !== item.rawShift || oldRec.isOff !== item.isOff || oldRec.note !== (item.note || ''))) {
+                    updatedCount++;
+                }
+
+                // Ghi đè hoàn toàn bản ghi của ngày isoKey bằng dữ liệu mới nhất từ ảnh vừa dán
+                store.records[isoKey] = {
                     dateKey: isoKey,
                     rawDate: item.date || isoKey,
                     dayOfWeek: normalizedDow,
-                    rawShift: (item.rawShift || '').trim(),
-                    startTime: (item.startTime || '').trim(),
-                    endTime: (item.endTime || '').trim(),
-                    isOff: Boolean(item.isOff),
-                    note: (item.note || '').trim(),
+                    rawShift: item.rawShift,
+                    startTime: item.startTime || '',
+                    endTime: item.endTime || '',
+                    isOff: item.isOff,
+                    note: item.note || '',
                     type: shiftInfo.type,
                     label: shiftInfo.label,
                     duration: shiftInfo.duration
                 };
-
-                const oldRec = store.records[isoKey];
-                if (!oldRec) {
-                    addedCount++;
-                } else {
-                    const fieldsToCompare = [
-                        'rawShift', 'startTime', 'endTime', 'isOff',
-                        'note', 'type', 'label', 'duration'
-                    ];
-                    const changed = fieldsToCompare.some(field =>
-                        String(oldRec[field] ?? '') !== String(nextRecord[field] ?? '')
-                    );
-                    if (changed) updatedCount++;
-                    else unchangedCount++;
-                }
-
-                // Ghi đè toàn bộ dữ liệu của ngày đã tồn tại bằng kết quả ảnh mới.
-                store.records[isoKey] = nextRecord;
+                addedCount++;
                 if (!firstMergedDate) firstMergedDate = isoKey;
             });
 
-            if (usedKeysInBatch.size === 0) {
-                showMessage('Không xác định được ngày trong ảnh. Vui lòng kiểm tra tiêu đề ngày của bảng phân ca.', 'warning');
-                return;
-            }
-
+            // Render ngay lập tức trên UI trước khi chờ mạng Firebase lưu xong
             if (firstMergedDate) {
                 const [y, m, d] = firstMergedDate.split('-').map(Number);
                 viewYear = y;
@@ -1297,11 +1268,12 @@
 
             clearSelectedImage();
             renderAllViews();
+
             await saveStore();
 
-            const statusMsg = `Đã lưu ${addedCount} ngày mới, cập nhật ${updatedCount} ngày thay đổi` +
-                (unchangedCount ? `, giữ nguyên ${unchangedCount} ngày không đổi` : '') +
-                ` (${store.employeeName}).`;
+            const statusMsg = updatedCount > 0
+                ? `Đã cập nhật ${updatedCount} ngày thay đổi & lưu đủ ${addedCount} ngày (${store.employeeName})!`
+                : `Đã cập nhật đủ ${addedCount} ngày từ ảnh mới (${store.employeeName})!`;
             showMessage(statusMsg, 'success');
         }
 
