@@ -82,6 +82,10 @@
                 </div>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="apiKeySettingsBtn" type="button" title="Cài đặt Gemini API Key" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors">
+                    <i data-lucide="key-round" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600"></i>
+                    <span id="apiKeyStatusLabel" class="hidden sm:inline">API Key</span>
+                </button>
                 <span id="savedCountBadge" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                     <i data-lucide="database" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
                     <span><strong id="totalSavedDays">0</strong> ngày</span>
@@ -94,6 +98,37 @@
         </div>
     </header>
 
+    <!-- Gemini API Key Modal (Shown when running outside Canvas or when user clicks API Key button) -->
+    <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Cài đặt Gemini API Key</h3>
+                        <p class="text-xs text-slate-500">Cần thiết khi mở file HTML trực tiếp ngoài Canvas</p>
+                    </div>
+                </div>
+                <button type="button" id="closeApiKeyModalBtn" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-2">
+                <label for="geminiApiKeyInput" class="block text-xs font-semibold text-slate-700">Dán mã API Key từ Google AI Studio:</label>
+                <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none">
+                <p class="text-[11px] text-slate-500 leading-relaxed">
+                    Lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-blue-600 underline font-medium">aistudio.google.com/apikey</a>. Mã được lưu cục bộ trên trình duyệt của bạn.
+                </p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" id="cancelApiKeyBtn" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Đóng</button>
+                <button type="button" id="saveApiKeyBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs">Lưu API Key</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Main Content -->
     <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
 
@@ -105,7 +140,7 @@
             <div class="max-w-md mx-auto space-y-1">
                 <h3 class="text-sm sm:text-base font-bold text-slate-800">Chưa có dữ liệu lịch làm việc</h3>
                 <p class="text-xs sm:text-sm text-slate-500">
-                    Hãy dán hoặc chọn ảnh bảng phân ca ở khung bên dưới. Hệ thống sẽ tự động tổng hợp đủ 7 ngày vào lịch cả tháng tại đây!
+                    Hãy dán hoặc chọn ảnh bảng phân ca ở khung bên dưới. Hệ thống sẽ tự động tổng hợp vào lịch cả tháng tại đây!
                 </p>
             </div>
         </div>
@@ -146,7 +181,7 @@
                 </div>
             </div>
 
-            <!-- Calendar Toolbar: Month Navigation, View Mode -->
+            <!-- Calendar Toolbar: Month Navigation & View Mode -->
             <div class="bg-white p-2.5 sm:p-3.5 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <!-- Month Switcher -->
                 <div class="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 sm:bg-transparent p-1.5 sm:p-0 rounded-xl">
@@ -386,7 +421,7 @@
                 <i data-lucide="scan-line" class="w-6 h-6"></i>
             </div>
             <div class="space-y-1">
-                <h3 class="font-semibold text-slate-900 text-sm sm:text-base">Đang đọc đủ 7 ngày &amp; ghép vào lịch tháng...</h3>
+                <h3 class="font-semibold text-slate-900 text-sm sm:text-base">Đang đọc ảnh &amp; ghép vào lịch tháng...</h3>
                 <p class="text-xs sm:text-sm text-slate-500">Vui lòng đợi trong giây lát.</p>
             </div>
             <div class="max-w-xs mx-auto bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -430,11 +465,16 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const LOCAL_STORAGE_KEY = 'workshift_schedule_backup_v1';
+        const GEMINI_KEY_STORAGE = 'workshift_gemini_api_key';
         let unsubscribeSchedule = null;
 
-        // API Configuration
+        // API Configuration (Uses runtime key in Canvas, or user-saved key when opened standalone)
         const apiKey = "";
         const MODEL_NAME = "gemini-3-flash-preview";
+
+        function getEffectiveApiKey() {
+            return apiKey || (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+        }
 
         // DOM Elements
         const dropZone = document.getElementById('dropZone');
@@ -451,6 +491,13 @@
         const extractBtn = document.getElementById('extractBtn');
         const clearAllDataBtn = document.getElementById('clearAllDataBtn');
         const totalSavedDays = document.getElementById('totalSavedDays');
+        const apiKeySettingsBtn = document.getElementById('apiKeySettingsBtn');
+        const apiKeyStatusLabel = document.getElementById('apiKeyStatusLabel');
+        const apiKeyModal = document.getElementById('apiKeyModal');
+        const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
+        const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
+        const closeApiKeyModalBtn = document.getElementById('closeApiKeyModalBtn');
+        const cancelApiKeyBtn = document.getElementById('cancelApiKeyBtn');
 
         const messageBox = document.getElementById('messageBox');
         const messageText = document.getElementById('messageText');
@@ -490,8 +537,6 @@
         let currentMimeType = "image/jpeg";
         let currentViewMode = 'month';
         let selectedDateKey = null;
-        let isExtracting = false;
-        let lastLocalWriteTime = 0;
 
         // Cloud Store State (Synced via Firestore)
         let store = {
@@ -505,8 +550,6 @@
         let viewYear = now.getFullYear();
         let viewMonth = now.getMonth();
         let currentWeekMonday = getMonday(now);
-
-        const WEEKDAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
 
         function getMonday(d) {
             const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -577,9 +620,7 @@
                 unsubscribeSchedule = onSnapshot(
                     getScheduleDocRef(),
                     (docSnap) => {
-                        if (isExtracting || (Date.now() - lastLocalWriteTime < 3000)) {
-                            return;
-                        }
+                        if (docSnap.metadata.hasPendingWrites) return;
                         if (docSnap.exists()) {
                             const data = docSnap.data();
                             store = {
@@ -625,7 +666,6 @@
         }
 
         async function saveStore() {
-            lastLocalWriteTime = Date.now();
             updateSavedBadge();
             try {
                 localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(store));
@@ -636,11 +676,14 @@
                     employeeName: store.employeeName,
                     employeeId: store.employeeId,
                     department: store.department,
-                    records: JSON.parse(JSON.stringify(store.records)),
+                    records: store.records,
                     updatedAt: new Date().toISOString()
-                }, { merge: false });
+                });
+                return true;
             } catch (e) {
-                console.warn("Firestore save notice:", e.message);
+                console.error("Firestore save error:", e);
+                showMessage('Lưu lên Firebase thất bại: ' + (e.code || e.message) + '. Dữ liệu mới chỉ nằm tạm trên máy này; hãy kiểm tra Firestore Rules/mạng.', 'error');
+                return false;
             }
         }
 
@@ -651,6 +694,47 @@
 
         // Start Firebase connection on load
         initFirebaseSync();
+
+        // --- Gemini API Key Management (for standalone HTML usage) ---
+        function updateApiKeyBadge() {
+            const hasSavedKey = Boolean(localStorage.getItem(GEMINI_KEY_STORAGE));
+            if (hasSavedKey) {
+                apiKeyStatusLabel.textContent = 'Đã có Key';
+                apiKeySettingsBtn.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-200');
+                apiKeySettingsBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+            } else {
+                apiKeyStatusLabel.textContent = 'API Key';
+                apiKeySettingsBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+                apiKeySettingsBtn.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-200');
+            }
+        }
+        updateApiKeyBadge();
+
+        function openApiKeyModal() {
+            geminiApiKeyInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+            apiKeyModal.classList.remove('hidden');
+            setTimeout(() => geminiApiKeyInput.focus(), 50);
+        }
+
+        function closeApiKeyModal() {
+            apiKeyModal.classList.add('hidden');
+        }
+
+        apiKeySettingsBtn.addEventListener('click', openApiKeyModal);
+        closeApiKeyModalBtn.addEventListener('click', closeApiKeyModal);
+        cancelApiKeyBtn.addEventListener('click', closeApiKeyModal);
+        saveApiKeyBtn.addEventListener('click', () => {
+            const val = geminiApiKeyInput.value.trim();
+            if (val) {
+                localStorage.setItem(GEMINI_KEY_STORAGE, val);
+                showMessage('Đã lưu Gemini API Key! Bạn có thể quét ảnh ngay.', 'success');
+            } else {
+                localStorage.removeItem(GEMINI_KEY_STORAGE);
+                showMessage('Đã xóa Gemini API Key đã lưu.', 'info');
+            }
+            updateApiKeyBadge();
+            closeApiKeyModal();
+        });
 
         // --- File & Clipboard Handling ---
         selectFileBtn.addEventListener('click', (e) => {
@@ -741,6 +825,7 @@
                 }
             }
 
+            // Fallback for iPhone Safari (inserts <img> tag into contenteditable DOM instead of clipboardData)
             if (!imageFound && iosPasteBox) {
                 setTimeout(async () => {
                     const pastedImg = iosPasteBox.querySelector('img');
@@ -775,7 +860,6 @@
             });
 
             iosPasteBox.addEventListener('paste', (e) => {
-                if (currentBase64Image) clearSelectedImage();
                 handlePasteEvent(e, true);
             });
 
@@ -799,9 +883,6 @@
                 }
                 if (!hasImage) return;
             }
-            if (currentBase64Image) {
-                clearSelectedImage();
-            }
             handlePasteEvent(e, true);
         });
 
@@ -811,65 +892,23 @@
                 return;
             }
 
-            // Reset input file để có thể chọn/paste lại cùng tên file nhiều lần liên tiếp
-            imageInput.value = '';
+            currentMimeType = file.type;
             fileNameDisplay.textContent = customName || file.name;
 
             const reader = new FileReader();
             reader.onload = (event) => {
-                const rawDataUrl = event.target.result;
-                const img = new Image();
-                img.onload = () => {
-                    try {
-                        // Chuẩn hóa kích thước ảnh (tối đa 1600px) & xuất JPEG để nhẹ, tương thích mọi trình duyệt (kể cả Safari/iOS)
-                        const canvas = document.createElement('canvas');
-                        const maxWidth = 1600;
-                        const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
-                        canvas.width = Math.max(1, Math.round(img.width * scale));
-                        canvas.height = Math.max(1, Math.round(img.height * scale));
+                const fullDataUrl = event.target.result;
+                imagePreview.src = fullDataUrl;
+                currentBase64Image = fullDataUrl.split(',')[1];
 
-                        const ctx = canvas.getContext('2d');
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(0, 0, canvas.width, canvas.height);
-                        ctx.imageSmoothingEnabled = true;
-                        ctx.imageSmoothingQuality = 'high';
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                uploadPlaceholder.classList.add('hidden');
+                previewContainer.classList.remove('hidden');
+                extractBtn.disabled = false;
+                hideMessage();
 
-                        const optimizedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-                        imagePreview.src = optimizedDataUrl;
-                        currentMimeType = 'image/jpeg';
-                        currentBase64Image = optimizedDataUrl.split(',')[1];
-                    } catch (canvasErr) {
-                        // Fallback an toàn nếu canvas gặp giới hạn bộ nhớ
-                        imagePreview.src = rawDataUrl;
-                        currentMimeType = file.type || 'image/jpeg';
-                        currentBase64Image = rawDataUrl.split(',')[1];
-                    }
-
-                    uploadPlaceholder.classList.add('hidden');
-                    previewContainer.classList.remove('hidden');
-                    extractBtn.disabled = false;
-                    hideMessage();
-
-                    if (autoExtract && employeeNameInput.value.trim()) {
-                        setTimeout(() => {
-                            if (!isExtracting) extractBtn.click();
-                        }, 50);
-                    }
-                };
-                img.onerror = () => {
-                    imagePreview.src = rawDataUrl;
-                    currentMimeType = file.type || 'image/jpeg';
-                    currentBase64Image = rawDataUrl.split(',')[1];
-                    uploadPlaceholder.classList.add('hidden');
-                    previewContainer.classList.remove('hidden');
-                    extractBtn.disabled = false;
-                    hideMessage();
-                };
-                img.src = rawDataUrl;
-            };
-            reader.onerror = () => {
-                showMessage('Không thể đọc tệp ảnh này. Vui lòng thử chọn ảnh khác.', 'error');
+                if (autoExtract && employeeNameInput.value.trim()) {
+                    extractBtn.click();
+                }
             };
             reader.readAsDataURL(file);
         }
@@ -955,7 +994,7 @@
         function inferYearForDate(day, month, dayOfWeekStr) {
             const targetDow = normalizeDayOfWeek(dayOfWeekStr);
             if (targetDow !== null) {
-                const candidateYears = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() + 1, now.getFullYear() - 2];
+                const candidateYears = [now.getFullYear(), now.getFullYear() - 1, now.getFullYear() + 1];
                 for (const y of candidateYears) {
                     const d = new Date(y, month - 1, day);
                     if (d.getMonth() === month - 1 && d.getDate() === day && d.getDay() === targetDow) {
@@ -986,16 +1025,15 @@
                 try {
                     const response = await fetch(url, options);
                     if (!response.ok) {
-                        let errDetail = `HTTP ${response.status}`;
-                        try {
-                            const errJson = await response.json();
-                            if (errJson?.error?.message) errDetail = errJson.error.message;
-                        } catch (_) {}
-                        throw new Error(errDetail);
+                        const errBody = await response.json().catch(() => ({}));
+                        const errMsg = errBody?.error?.message || `HTTP ${response.status}`;
+                        const err = new Error(errMsg);
+                        err.status = response.status;
+                        throw err;
                     }
                     return await response.json();
                 } catch (err) {
-                    if (i === maxRetries - 1) throw err;
+                    if (err.status === 403 || err.status === 400 || i === maxRetries - 1) throw err;
                     await new Promise(res => setTimeout(res, delay));
                     delay *= 2;
                 }
@@ -1003,7 +1041,6 @@
         }
 
         extractBtn.addEventListener('click', async () => {
-            if (isExtracting) return;
             const targetName = employeeNameInput.value.trim();
             if (!targetName) {
                 showMessage('Vui lòng nhập tên nhân viên cần tìm kiếm.', 'warning');
@@ -1016,7 +1053,6 @@
             }
 
             // UI State: Loading (at bottom so top calendar stays steady)
-            isExtracting = true;
             hideMessage();
             emptyState.classList.add('hidden');
             loadingState.classList.remove('hidden');
@@ -1024,37 +1060,20 @@
             extractBtn.disabled = true;
 
             const prompt = `
-                Bạn là hệ thống OCR bảng phân ca làm việc (Planning Schedule) có độ chính xác tuyệt đối.
-                Hãy tìm hàng (row) của nhân viên có tên: "${targetName}" (hàng này nằm ở cuối hoặc giữa bảng, ví dụ MSNV 20258755 - TRẦN THỊ TRÂM).
-
-                HƯỚNG DẪN ĐỌC TỪ TRÁI SANG PHẢI TRÊN CÙNG MỘT HÀNG NGANG CỦA "${targetName}":
-                Bảng có ĐÚNG 7 KHỐI NGÀY từ trái sang phải, mỗi khối ngày gồm 3 cột nhỏ [Giờ vào | Giờ về | Nghỉ]:
-                - day1_Mon (Cột 1 - Thứ 2, ví dụ 14-Dec): Đọc 3 cột nhỏ đầu tiên của hàng nhân viên.
-                - day2_Tue (Cột 2 - Thứ 3, ví dụ 15-Dec): Đọc 3 cột nhỏ tiếp theo.
-                - day3_Wed (Cột 3 - Thứ 4, ví dụ 16-Dec): Đọc 3 cột nhỏ tiếp theo.
-                - day4_Thu (Cột 4 - Thứ 5, ví dụ 17-Dec): Đọc 3 cột nhỏ tiếp theo (lưu ý ô nền xám đậm có chữ "13H-22H").
-                - day5_Fri (Cột 5 - Thứ 6, ví dụ 18-Dec): Đọc 3 cột nhỏ tiếp theo (ví dụ "6H30-15H30").
-                - day6_Sat (Cột 6 - Thứ 7, ví dụ 19-Dec): Đọc 3 cột nhỏ tiếp theo (lưu ý ô nền xám đậm có chữ MÀU ĐỎ như "11H-20H" hoặc "13H-22H").
-                - day7_Sun (Cột 7 - Chủ Nhật, ví dụ 20-Dec): Đọc 3 cột nhỏ cuối cùng (nếu ô Giờ vào/Giờ về trống và ô thứ 3 có chữ "NC" -> isOff = true, rawShift = "NC").
-
-                QUY TẮC QUAN TRỌNG:
-                - Không bao giờ được dừng lại ở day3_Wed! Bắt buộc phải dò mắt ngang hết sang tận mép phải của ảnh để điền đủ cả 7 đối tượng: day1_Mon, day2_Tue, day3_Wed, day4_Thu, day5_Fri, day6_Sat, day7_Sun.
-                - Nếu ô thứ 3 ("Nghỉ") có chữ "NC" hoặc "OFF" -> isOff = true, rawShift = "NC", note = "NC".
-                - Nếu ô thứ 3 có chữ "GOM HÀNG" và vẫn có giờ làm -> isOff = false, rawShift ghi giờ làm, note = "GOM HÀNG".
+                Bạn là chuyên gia trích xuất dữ liệu chính xác 100% từ bảng phân ca làm việc (Planning Schedule) dạng hình ảnh.
+                Hãy tìm chính xác hàng (row) của nhân viên có tên: "${targetName}" (so sánh không phân biệt chữ hoa/thường và dấu nếu cần).
+                
+                Cấu trúc bảng phân ca (7 ngày từ trái sang phải: Thứ 2 -> Chủ Nhật):
+                - Tiêu đề trên cùng ghi tuần làm việc (ví dụ: PLANNING WEEK 50 hoặc PLANNING WEEK 51: MEN'S + BABIE'S).
+                - Hàng tiêu đề ngày phía trên gồm 7 cột ngày liên tiếp (ví dụ: 14-Dec, 15-Dec, 16-Dec, 17-Dec, 18-Dec, 19-Dec, 20-Dec tương ứng Thứ 2, Thứ 3, Thứ 4, Thứ 5, Thứ 6, Thứ 7, CN).
+                - Dưới mỗi ngày có 3 cột nhỏ: "Giờ vào" | "Giờ về" | "Nghỉ".
+                - QUAN TRỌNG: Bạn PHẢI trích xuất ĐỦ CẢ 7 NGÀY (từ Thứ 2 đến CN) cho nhân viên "${targetName}", không được bỏ sót bất kỳ cột nào ở giữa!
+                - Hãy đọc kỹ cả các ô có màu nền tối/xám đậm (ví dụ: chữ đen "13H-22H", hoặc chữ đỏ "11H-20H" trên nền xám đậm), ô nền xanh dương (ví dụ: "6H30-10H30"), và ô nền trắng (ví dụ: "6H30-15H30").
+                - Quy tắc cột thứ 3 ("Nghỉ"):
+                  * Nếu ô có chữ "NC" (Nghỉ ca) hoặc "OFF" hoặc "0.5NP" -> isOff = true, rawShift = "NC" (hoặc nội dung ô đó), note = "NC".
+                  * Nếu ô có chữ "GOM HÀNG" (ô xanh lá đậm) và cột Giờ vào/Giờ về vẫn có giờ làm (ví dụ: 13H-22H, 18H-22H) -> nhân viên VẪN ĐI LÀM (isOff = false), rawShift ghi khung giờ làm, note = "GOM HÀNG".
+                  * Các ngày đi làm bình thường -> isOff = false, rawShift ghi chính xác khung giờ trên ảnh (ví dụ: "6H30-10H30", "6H30-15H30", "13H-22H", "11H-20H").
             `;
-
-            const dayCellSchema = {
-                type: "OBJECT",
-                properties: {
-                    date: { type: "STRING", description: "Ngày trên tiêu đề cột (ví dụ: 14-Dec, 15-Dec, 16-Dec, 17-Dec, 18-Dec, 19-Dec, 20-Dec)" },
-                    rawShift: { type: "STRING", description: "Giờ làm việc nguyên bản (ví dụ: 6H30-10H30, 6H30-15H30, 13H-22H, 11H-20H) hoặc NC nếu nghỉ" },
-                    startTime: { type: "STRING", description: "Giờ bắt đầu HH:mm (ví dụ 13:00), để trống nếu nghỉ" },
-                    endTime: { type: "STRING", description: "Giờ kết thúc HH:mm (ví dụ 22:00), để trống nếu nghỉ" },
-                    isOff: { type: "BOOLEAN", description: "True nếu nghỉ (NC/OFF), False nếu có ca làm" },
-                    note: { type: "STRING", description: "Ghi chú ở cột Nghỉ (NC, GOM HÀNG, hoặc rỗng)" }
-                },
-                required: ["date", "rawShift", "isOff"]
-            };
 
             const payload = {
                 contents: [
@@ -1072,7 +1091,6 @@
                     }
                 ],
                 generationConfig: {
-                    temperature: 0.05,
                     responseMimeType: "application/json",
                     responseSchema: {
                         type: "OBJECT",
@@ -1080,23 +1098,33 @@
                             found: { type: "BOOLEAN", description: "Có tìm thấy nhân viên trong bảng không" },
                             employeeName: { type: "STRING", description: "Họ và tên đầy đủ đọc được từ bảng" },
                             employeeId: { type: "STRING", description: "Mã số nhân viên (MSNV)" },
-                            department: { type: "STRING", description: "Tên bộ phận / tiêu đề bảng" },
-                            weekStartDate: { type: "STRING", description: "Ngày đầu tiên của tuần ở Cột 1 Thứ 2 (ví dụ: 14-Dec)" },
-                            day1_Mon: dayCellSchema,
-                            day2_Tue: dayCellSchema,
-                            day3_Wed: dayCellSchema,
-                            day4_Thu: dayCellSchema,
-                            day5_Fri: dayCellSchema,
-                            day6_Sat: dayCellSchema,
-                            day7_Sun: dayCellSchema
+                            department: { type: "STRING", description: "Tên bộ phận / tiêu đề bảng (ví dụ: MEN'S + BABIE'S)" },
+                            weekTitle: { type: "STRING", description: "Tiêu đề tuần (ví dụ: PLANNING WEEK 50)" },
+                            schedule: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        date: { type: "STRING", description: "Ngày tháng trên tiêu đề cột (ví dụ: 7-Dec, 14-Dec)" },
+                                        dayOfWeek: { type: "STRING", description: "Thứ trong tuần (ví dụ: Thứ 2, Thứ 3, CN)" },
+                                        rawShift: { type: "STRING", description: "Chuỗi giờ làm việc nguyên bản (ví dụ: 18H-22H, 6H30-15H30, hoặc NC)" },
+                                        startTime: { type: "STRING", description: "Giờ bắt đầu chuẩn hóa HH:mm (ví dụ: 18:00), để trống nếu nghỉ" },
+                                        endTime: { type: "STRING", description: "Giờ kết thúc chuẩn hóa HH:mm (ví dụ: 22:00), để trống nếu nghỉ" },
+                                        isOff: { type: "BOOLEAN", description: "True nếu là ngày nghỉ (NC, OFF), False nếu có đi làm (kể cả khi có GOM HÀNG)" },
+                                        note: { type: "STRING", description: "Ghi chú thêm ở cột thứ 3 nếu có (ví dụ: GOM HÀNG, NC, 0.5NP)" }
+                                    },
+                                    required: ["date", "dayOfWeek", "rawShift", "isOff"]
+                                }
+                            }
                         },
-                        required: ["found", "day1_Mon", "day2_Tue", "day3_Wed", "day4_Thu", "day5_Fri", "day6_Sat", "day7_Sun"]
+                        required: ["found", "schedule"]
                     }
                 }
             };
 
             try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+                const activeKey = getEffectiveApiKey();
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(activeKey)}`;
                 const result = await fetchWithRetry(apiUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1112,27 +1140,7 @@
                 loadingState.classList.add('hidden');
                 extractBtn.disabled = false;
 
-                // Gom 7 trường tường minh thành mảng 7 ngày chuẩn từ Thứ 2 -> CN
-                const fixedWeekSlots = [
-                    { key: 'day1_Mon', col: 1, dow: 'Thứ 2' },
-                    { key: 'day2_Tue', col: 2, dow: 'Thứ 3' },
-                    { key: 'day3_Wed', col: 3, dow: 'Thứ 4' },
-                    { key: 'day4_Thu', col: 4, dow: 'Thứ 5' },
-                    { key: 'day5_Fri', col: 5, dow: 'Thứ 6' },
-                    { key: 'day6_Sat', col: 6, dow: 'Thứ 7' },
-                    { key: 'day7_Sun', col: 7, dow: 'CN' }
-                ];
-
-                parsedData.schedule = fixedWeekSlots
-                    .filter(slot => parsedData[slot.key])
-                    .map(slot => ({
-                        columnIndex: slot.col,
-                        dayOfWeek: slot.dow,
-                        ...parsedData[slot.key]
-                    }));
-
-                if (!parsedData.found || parsedData.schedule.length === 0) {
-                    isExtracting = false;
+                if (!parsedData.found || !parsedData.schedule || parsedData.schedule.length === 0) {
                     showMessage(`Không tìm thấy nhân viên "${targetName}" trong hình ảnh này. Vui lòng kiểm tra lại chính tả tên hoặc chất lượng ảnh.`, 'warning');
                     if (Object.keys(store.records).length === 0) {
                         emptyState.classList.remove('hidden');
@@ -1140,24 +1148,26 @@
                     return;
                 }
 
-                // Merge & overwrite updated days into monthly store
-                await mergeScheduleIntoStore(parsedData, targetName);
-                isExtracting = false;
+                // Merge extracted days into monthly store
+                mergeScheduleIntoStore(parsedData, targetName);
 
             } catch (error) {
                 console.error("Extraction Error:", error);
-                isExtracting = false;
                 loadingState.classList.add('hidden');
                 extractBtn.disabled = false;
                 if (Object.keys(store.records).length === 0) {
                     emptyState.classList.remove('hidden');
                 }
-                const reason = error?.message ? ` (${error.message})` : '';
-                showMessage(`Đã xảy ra lỗi khi phân tích hình ảnh${reason}. Vui lòng thử lại.`, 'error');
+                if (error.status === 403 || (error.message && error.message.includes('Permission denied'))) {
+                    showMessage('Thiếu quyền truy cập Gemini API (403). Vui lòng nhập Gemini API Key của bạn để chạy ngoài Canvas.', 'warning');
+                    openApiKeyModal();
+                } else {
+                    showMessage(`Lỗi phân tích hình ảnh: ${error.message || 'Vui lòng thử lại sau.'}`, 'error');
+                }
             }
         });
 
-        // --- Merge Schedule Into Monthly Store (Fixes 7-day sequential mapping & overwrites updated shifts) ---
+        // --- Merge Schedule Into Monthly Store ---
         async function mergeScheduleIntoStore(data, fallbackName) {
             if (store.employeeName && data.employeeName &&
                 store.employeeName.toLowerCase() !== data.employeeName.toLowerCase() &&
@@ -1169,79 +1179,36 @@
             if (data.employeeId) store.employeeId = data.employeeId;
             if (data.department) store.department = data.department;
 
-            // Sort schedule items by columnIndex (1..7) if provided
-            const rawItems = [...data.schedule].sort((a, b) => (a.columnIndex || 0) - (b.columnIndex || 0));
-
-            // Determine the anchor Monday date for the 7-day week
-            let anchorMonday = null;
-            if (data.weekStartDate) {
-                const startIso = parseToISODate(data.weekStartDate, 'Thứ 2');
-                if (startIso) {
-                    const [sy, sm, sd] = startIso.split('-').map(Number);
-                    anchorMonday = new Date(sy, sm - 1, sd);
-                }
-            }
-
-            if (!anchorMonday) {
-                for (let idx = 0; idx < rawItems.length; idx++) {
-                    const item = rawItems[idx];
-                    const iso = parseToISODate(item.date, item.dayOfWeek);
-                    if (iso) {
-                        const [iy, im, id] = iso.split('-').map(Number);
-                        const dObj = new Date(iy, im - 1, id);
-                        const colIdx = (item.columnIndex && item.columnIndex >= 1 && item.columnIndex <= 7)
-                            ? item.columnIndex - 1
-                            : idx;
-                        anchorMonday = new Date(dObj);
-                        anchorMonday.setDate(dObj.getDate() - colIdx);
-                        break;
-                    }
-                }
-            }
-
             let addedCount = 0;
-            let updatedCount = 0;
             let firstMergedDate = null;
-            const usedKeysInBatch = new Set();
 
-            rawItems.forEach((item, idx) => {
-                let isoKey = null;
-                const colOffset = (item.columnIndex && item.columnIndex >= 1 && item.columnIndex <= 7)
-                    ? item.columnIndex - 1
-                    : idx;
+            // Pre-parse dates and fill any missing sequential day in the 7-day week if needed
+            const parsedEntries = data.schedule.map(item => ({
+                item,
+                isoKey: parseToISODate(item.date, item.dayOfWeek)
+            }));
 
-                // Prioritize exact sequential date from anchorMonday when 7-day table is detected
-                if (anchorMonday && rawItems.length >= 2) {
-                    const seqDate = new Date(anchorMonday);
-                    seqDate.setDate(anchorMonday.getDate() + colOffset);
-                    isoKey = formatDateKey(seqDate);
-                } else {
-                    isoKey = parseToISODate(item.date, item.dayOfWeek);
-                }
+            const firstValidIdx = parsedEntries.findIndex(e => e.isoKey !== null);
+            if (firstValidIdx !== -1) {
+                const [baseY, baseM, baseD] = parsedEntries[firstValidIdx].isoKey.split('-').map(Number);
+                const baseDate = new Date(baseY, baseM - 1, baseD);
+                parsedEntries.forEach((entry, idx) => {
+                    if (!entry.isoKey) {
+                        const inferred = new Date(baseDate);
+                        inferred.setDate(baseDate.getDate() + (idx - firstValidIdx));
+                        entry.isoKey = formatDateKey(inferred);
+                    }
+                });
+            }
 
-                // Prevent duplicate key collision within the same 7-day batch
-                if (isoKey && usedKeysInBatch.has(isoKey) && anchorMonday) {
-                    const fallbackDate = new Date(anchorMonday);
-                    fallbackDate.setDate(anchorMonday.getDate() + idx);
-                    isoKey = formatDateKey(fallbackDate);
-                }
-
+            parsedEntries.forEach(({ item, isoKey }) => {
                 if (!isoKey) return;
-                usedKeysInBatch.add(isoKey);
 
-                const oldRec = store.records[isoKey];
                 const shiftInfo = classifyShift(item);
-                const normalizedDow = WEEKDAY_LABELS[colOffset] || item.dayOfWeek || '';
-
-                if (oldRec && (oldRec.rawShift !== item.rawShift || oldRec.isOff !== item.isOff || oldRec.note !== (item.note || ''))) {
-                    updatedCount++;
-                }
-
-                // Ghi đè hoàn toàn bản ghi của ngày isoKey bằng dữ liệu mới nhất từ ảnh vừa dán
                 store.records[isoKey] = {
                     dateKey: isoKey,
-                    rawDate: item.date || isoKey,
-                    dayOfWeek: normalizedDow,
+                    rawDate: item.date,
+                    dayOfWeek: item.dayOfWeek,
                     rawShift: item.rawShift,
                     startTime: item.startTime || '',
                     endTime: item.endTime || '',
@@ -1255,26 +1222,23 @@
                 if (!firstMergedDate) firstMergedDate = isoKey;
             });
 
-            // Render ngay lập tức trên UI trước khi chờ mạng Firebase lưu xong
+            const saved = await saveStore();
+
             if (firstMergedDate) {
                 const [y, m, d] = firstMergedDate.split('-').map(Number);
                 viewYear = y;
                 viewMonth = m - 1;
                 currentWeekMonday = getMonday(new Date(y, m - 1, d));
-                if (!selectedDateKey || !store.records[selectedDateKey]) {
-                    selectedDateKey = firstMergedDate;
-                }
+                selectedDateKey = firstMergedDate;
             }
 
+            // Clear image after successful extraction & merge
             clearSelectedImage();
+
             renderAllViews();
-
-            await saveStore();
-
-            const statusMsg = updatedCount > 0
-                ? `Đã cập nhật ${updatedCount} ngày thay đổi & lưu đủ ${addedCount} ngày (${store.employeeName})!`
-                : `Đã cập nhật đủ ${addedCount} ngày từ ảnh mới (${store.employeeName})!`;
-            showMessage(statusMsg, 'success');
+            if (saved) {
+                showMessage(`Đã cập nhật ${addedCount} ngày vào Firebase (${store.employeeName})!`, 'success');
+            }
         }
 
         // --- Helper: Shift Classification & Duration ---
