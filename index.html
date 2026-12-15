@@ -194,6 +194,9 @@
                     <button id="nextMonthBtn" type="button" class="p-2.5 sm:p-2 rounded-xl bg-white sm:bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 shadow-2xs sm:shadow-none transition-colors" title="Tháng sau">
                         <i data-lucide="chevron-right" class="w-4 h-4 sm:w-5 sm:h-5"></i>
                     </button>
+                    <button id="todayJumpBtn" type="button" class="px-2.5 py-2 sm:py-1.5 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 active:bg-blue-200 text-blue-700 border border-blue-200 transition-colors" title="Quay về ngày hôm nay">
+                        Hôm nay
+                    </button>
                 </div>
 
                 <!-- View Toggle -->
@@ -448,8 +451,13 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Initialize Lucide icons
-        lucide.createIcons();
+        // Safe Lucide icon initializer
+        function refreshIcons() {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+        refreshIcons();
 
         // Firebase Configuration
         const firebaseConfig = {
@@ -468,12 +476,13 @@
         const GEMINI_KEY_STORAGE = 'workshift_gemini_api_key';
         let unsubscribeSchedule = null;
 
-        // API Configuration (Uses runtime key in Canvas, or user-saved key when opened standalone)
+        // API Configuration (Uses runtime key in Canvas, or pre-configured / user-saved key)
+        const DEFAULT_GEMINI_API_KEY = "AQ.Ab8RN6JHplW6Xq2gBG18K_CdsvMoF6xw0bz_BSuFb7iKMpCIUw";
         const apiKey = "";
         const MODEL_NAME = "gemini-3-flash-preview";
 
         function getEffectiveApiKey() {
-            return apiKey || (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+            return apiKey || (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim() || DEFAULT_GEMINI_API_KEY;
         }
 
         // DOM Elements
@@ -509,6 +518,7 @@
         // Calendar Navigation & View Controls
         const prevMonthBtn = document.getElementById('prevMonthBtn');
         const nextMonthBtn = document.getElementById('nextMonthBtn');
+        const todayJumpBtn = document.getElementById('todayJumpBtn');
         const currentMonthLabel = document.getElementById('currentMonthLabel');
         const monthGridBody = document.getElementById('monthGridBody');
         const monthCalendarView = document.getElementById('monthCalendarView');
@@ -697,7 +707,7 @@
 
         // --- Gemini API Key Management (for standalone HTML usage) ---
         function updateApiKeyBadge() {
-            const hasSavedKey = Boolean(localStorage.getItem(GEMINI_KEY_STORAGE));
+            const hasSavedKey = Boolean(getEffectiveApiKey());
             if (hasSavedKey) {
                 apiKeyStatusLabel.textContent = 'Đã có Key';
                 apiKeySettingsBtn.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-200');
@@ -711,7 +721,7 @@
         updateApiKeyBadge();
 
         function openApiKeyModal() {
-            geminiApiKeyInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+            geminiApiKeyInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_API_KEY;
             apiKeyModal.classList.remove('hidden');
             setTimeout(() => geminiApiKeyInput.focus(), 50);
         }
@@ -1412,7 +1422,7 @@
             renderWeeklySection();
             renderTimelineView(monthRecords);
 
-            lucide.createIcons();
+            refreshIcons();
         }
 
         // --- Render Mobile & Desktop Selected Day Detail Banner ---
@@ -1467,6 +1477,13 @@
                 const isSelected = dateKey === selectedDateKey;
 
                 const cell = document.createElement('div');
+                const todayRingClass = isToday
+                    ? 'ring-2 ring-inset ring-blue-600 bg-blue-50/75 shadow-inner relative'
+                    : (isSelected ? 'ring-2 ring-inset ring-indigo-500' : '');
+                const todayBadgeHtml = isToday
+                    ? `<span class="px-1 sm:px-1.5 py-[1px] rounded bg-blue-600 text-white text-[8px] sm:text-[10px] font-extrabold uppercase tracking-tight shadow-2xs">Hôm nay</span>`
+                    : '';
+
                 if (record) {
                     const styles = getShiftStyles(record.type);
                     const fullShiftText = record.isOff
@@ -1474,13 +1491,14 @@
                         : record.rawShift;
                     const gomHangBadgeHtml = getGomHangBadge(record.note, true);
 
-                    cell.className = `touch-card cursor-pointer min-h-[76px] sm:min-h-[108px] p-1 sm:p-2 flex flex-col justify-between transition-all ${styles.cellBg} ${isSelected ? 'ring-2 ring-inset ring-blue-600' : ''}`;
+                    cell.className = `touch-card cursor-pointer min-h-[76px] sm:min-h-[108px] p-1 sm:p-2 flex flex-col justify-between transition-all ${isToday ? 'bg-blue-50/80 hover:bg-blue-100/70' : styles.cellBg} ${todayRingClass}`;
                     cell.innerHTML = `
-                        <div class="flex items-center justify-between gap-0.5">
-                            <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-bold ${isToday ? 'bg-blue-600 text-white shadow-xs' : (isWeekendCol ? 'text-emerald-700' : 'text-slate-800')}">
+                        <div class="flex items-center justify-between gap-0.5 flex-wrap">
+                            <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-extrabold ${isToday ? 'bg-blue-600 text-white ring-2 ring-blue-200 shadow-xs' : (isWeekendCol ? 'text-emerald-700' : 'text-slate-800')}">
                                 ${dayNumber}
                             </span>
-                            ${!record.isOff && record.duration > 0
+                            ${todayBadgeHtml}
+                            ${!isToday && !record.isOff && record.duration > 0
                                 ? `<span class="hidden sm:inline text-[10px] font-semibold text-slate-600 bg-white/80 px-1.5 py-0.5 rounded border border-slate-200/70">+${formatHours(record.duration)}</span>`
                                 : ''}
                         </div>
@@ -1504,14 +1522,15 @@
                         renderWeeklySection();
                     });
                 } else {
-                    cell.className = `min-h-[70px] sm:min-h-[108px] p-1 sm:p-2 flex flex-col justify-between ${isWeekendCol ? 'bg-emerald-50/15' : 'bg-white'}`;
+                    cell.className = `min-h-[70px] sm:min-h-[108px] p-1 sm:p-2 flex flex-col justify-between ${isToday ? 'bg-blue-50/75' : (isWeekendCol ? 'bg-emerald-50/15' : 'bg-white')} ${todayRingClass}`;
                     cell.innerHTML = `
-                        <div class="flex items-center justify-between">
-                            <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-medium ${isToday ? 'bg-blue-600 text-white font-bold' : 'text-slate-400'}">
+                        <div class="flex items-center justify-between gap-0.5 flex-wrap">
+                            <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-xs font-medium ${isToday ? 'bg-blue-600 text-white font-extrabold ring-2 ring-blue-200 shadow-xs' : 'text-slate-400'}">
                                 ${dayNumber}
                             </span>
+                            ${todayBadgeHtml}
                         </div>
-                        <div class="text-[10px] text-slate-300 text-center pb-1 hidden sm:block">—</div>
+                        <div class="text-[10px] ${isToday ? 'text-blue-600 font-semibold' : 'text-slate-300'} text-center pb-1 hidden sm:block">${isToday ? 'Chưa có ca' : '—'}</div>
                     `;
                 }
 
@@ -1546,6 +1565,10 @@
                 const dateDisplay = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 
                 const card = document.createElement('div');
+                const weekTodayBadge = isToday
+                    ? `<span class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] sm:text-[10px] font-extrabold uppercase tracking-tight">Hôm nay</span>`
+                    : '';
+
                 if (info) {
                     if (!info.isOff) {
                         weekHours += info.duration;
@@ -1554,12 +1577,15 @@
                     const styles = getShiftStyles(info.type);
                     const gomHangBadge = getGomHangBadge(info.note, false);
 
-                    card.className = `rounded-xl border p-3 flex sm:flex-col justify-between items-center sm:items-stretch gap-2 transition-all ${styles.cardBorder} ${isToday ? 'ring-2 ring-blue-500' : ''}`;
+                    card.className = `rounded-xl border p-3 flex sm:flex-col justify-between items-center sm:items-stretch gap-2 transition-all ${isToday ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/40 shadow-sm' : styles.cardBorder}`;
                     card.innerHTML = `
                         <div class="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1 min-w-0">
-                            <div class="flex items-center justify-between w-full gap-1">
-                                <span class="text-xs font-bold ${isWeekend ? 'text-emerald-700' : 'text-slate-800'}">${dayNames[i]}</span>
-                                <span class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-white/80 text-slate-600 border border-slate-200/70">${dateDisplay}</span>
+                            <div class="flex items-center justify-between w-full gap-1 flex-wrap">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-bold ${isToday ? 'text-blue-700' : (isWeekend ? 'text-emerald-700' : 'text-slate-800')}">${dayNames[i]}</span>
+                                    ${weekTodayBadge}
+                                </div>
+                                <span class="text-[11px] font-medium px-1.5 py-0.5 rounded ${isToday ? 'bg-blue-600 text-white font-bold' : 'bg-white/80 text-slate-600 border border-slate-200/70'}">${dateDisplay}</span>
                             </div>
                             <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${styles.badgeBg}">
                                 ${info.label}
@@ -1576,15 +1602,18 @@
                         </div>
                     `;
                 } else {
-                    card.className = `rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3 flex sm:flex-col justify-between items-center sm:items-stretch gap-2 ${isToday ? 'ring-2 ring-blue-500' : ''}`;
+                    card.className = `rounded-xl border border-dashed p-3 flex sm:flex-col justify-between items-center sm:items-stretch gap-2 ${isToday ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/40' : 'border-slate-200 bg-slate-50/60'}`;
                     card.innerHTML = `
                         <div class="flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1">
-                            <div class="flex items-center justify-between w-full gap-1">
-                                <span class="text-xs font-semibold ${isWeekend ? 'text-emerald-700' : 'text-slate-500'}">${dayNames[i]}</span>
-                                <span class="text-[11px] text-slate-400">${dateDisplay}</span>
+                            <div class="flex items-center justify-between w-full gap-1 flex-wrap">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-semibold ${isToday ? 'text-blue-700 font-bold' : (isWeekend ? 'text-emerald-700' : 'text-slate-500')}">${dayNames[i]}</span>
+                                    ${weekTodayBadge}
+                                </div>
+                                <span class="text-[11px] ${isToday ? 'px-1.5 py-0.5 rounded bg-blue-600 text-white font-bold' : 'text-slate-400'}">${dateDisplay}</span>
                             </div>
                         </div>
-                        <div class="text-xs text-slate-400 sm:mt-3 font-medium">Chưa có lịch</div>
+                        <div class="text-xs ${isToday ? 'text-blue-600 font-semibold' : 'text-slate-400 font-medium'} sm:mt-3">Chưa có lịch</div>
                     `;
                 }
 
@@ -1617,14 +1646,14 @@
             const MIN_HOUR = 6;
             const MAX_HOUR = 23;
             const TOTAL_SPAN = MAX_HOUR - MIN_HOUR;
+            const todayKey = formatDateKey(new Date());
 
             monthRecords.forEach(item => {
                 const styles = getShiftStyles(item.type);
                 const [y, m, d] = item.dateKey.split('-');
+                const isToday = item.dateKey === todayKey;
                 const row = document.createElement('div');
-                row.className = 'flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 py-2 border-b border-slate-100 last:border-0';
-
-                let barHtml = '';
+                row.className = `flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 py-2 px-2 rounded-xl border-b border-slate-100 last:border-0 ${isToday ? 'bg-blue-50/80 ring-1 ring-blue-300' : ''}`;
                 if (item.isOff) {
                     barHtml = `<div class="w-full h-7 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center text-xs font-medium text-red-600">Nghỉ ca (NC)</div>`;
                 } else {
@@ -1651,8 +1680,11 @@
                 }
 
                 row.innerHTML = `
-                    <div class="w-full sm:w-44 shrink-0 flex items-center justify-between sm:justify-start gap-2">
-                        <span class="font-bold text-slate-800 text-xs sm:text-sm">${item.dayOfWeek || ''} (${d}/${m})</span>
+                    <div class="w-full sm:w-48 shrink-0 flex items-center justify-between sm:justify-start gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold ${isToday ? 'text-blue-700' : 'text-slate-800'} text-xs sm:text-sm">${item.dayOfWeek || ''} (${d}/${m})</span>
+                            ${isToday ? '<span class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-extrabold uppercase">Hôm nay</span>' : ''}
+                        </div>
                         <span class="text-[11px] font-medium text-slate-500 sm:hidden">${item.isOff ? 'Nghỉ' : formatHours(item.duration)}</span>
                     </div>
                     <div class="flex-1">${barHtml}</div>
@@ -1662,6 +1694,16 @@
         }
 
         // --- Month Navigation ---
+        todayJumpBtn.addEventListener('click', () => {
+            const today = new Date();
+            viewYear = today.getFullYear();
+            viewMonth = today.getMonth();
+            currentWeekMonday = getMonday(today);
+            const todayKey = formatDateKey(today);
+            selectedDateKey = store.records[todayKey] ? todayKey : null;
+            renderAllViews();
+        });
+
         prevMonthBtn.addEventListener('click', () => {
             viewMonth--;
             if (viewMonth < 0) {
@@ -1743,7 +1785,7 @@
             }
 
             messageText.textContent = msg;
-            lucide.createIcons();
+            refreshIcons();
 
             toastTimeout = setTimeout(() => {
                 hideMessage();
